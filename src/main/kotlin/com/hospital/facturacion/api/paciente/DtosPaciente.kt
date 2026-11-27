@@ -40,10 +40,6 @@ data class PrefacturaPacienteDto(
     val tamanoMaximoSoporteBytes: Int,
 )
 
-/** ID de la transacción que el navegador creó en Wompi; nunca el número de la tarjeta. */
-@Serializable
-data class MedioPagoDto(val token: String)
-
 /** Parámetros para crear la transacción en Wompi desde el navegador. `firma` es null si el comercio no la exige. */
 @Serializable
 data class CheckoutDto(

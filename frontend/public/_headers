@@ -1,7 +1,13 @@
 # Cabeceras que Cloudflare aplica a cada archivo del Worker de assets.
+# connect-src: la API del PoC (URL_API_POC en vite.config.ts) y Wompi sandbox (tokenización, transacciones y bancos PSE).
+# img-src: los logos salen de /api/contenido/imagenes. frame-src blob: es el visor de soportes PDF del facturador.
+# style-src lleva el hash del <style> que inserta usePress de react-aria 3.53.1 (touch-action). Si cambia al actualizar
+# HeroUI, la consola muestra el hash nuevo en la violación de style-src-elem.
+# Trusted Types va en Report-Only: el anunciador de React Aria escribe innerHTML = "" y se rompería al exigirlo.
 /*
   X-Content-Type-Options: nosniff
   X-Robots-Tag: noindex, nofollow
   Referrer-Policy: no-referrer
-  Content-Security-Policy: frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'sha256-38RhXrc7EdReTKsOm23ZPOCUgniTUUcjky8QOOrQx6o='; img-src 'self' https://api-facturacion.hosusana.com; font-src 'self'; connect-src 'self' https://api-facturacion.hosusana.com https://sandbox.wompi.co; frame-src blob:; object-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
+  Content-Security-Policy-Report-Only: require-trusted-types-for 'script'; trusted-types 'none'
   Permissions-Policy: camera=(), microphone=(), geolocation=()

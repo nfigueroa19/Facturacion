@@ -87,7 +87,7 @@ export const CHECKOUT: CheckoutPago = {
 export function pasarela(cambios: Partial<PasarelaNavegador> = {}): PasarelaNavegador {
   return {
     bancosPse: vi.fn(() => Promise.resolve([{ codigo: "1", nombre: "Banco que aprueba" }])),
-    pagar: vi.fn(() => Promise.resolve("tx-1")),
+    pagar: vi.fn(() => Promise.resolve("APPROVED" as const)),
     ...cambios,
   };
 }
@@ -112,7 +112,7 @@ export function clientePaciente(cambios: Partial<ClientePaciente> = {}): Cliente
     prefactura: vi.fn(() => Promise.resolve(PREFACTURA)),
     subirSoporte: vi.fn(() => Promise.resolve({ tipo: "cargado" as const })),
     prepararCopago: vi.fn(() => Promise.resolve(CHECKOUT)),
-    pagarCopago: vi.fn(() => Promise.resolve({ tipo: "pagado" as const, pago: { referencia: "tx-1", valorPesos: 5000, fecha: "2026-10-22T13:00:00Z" } })),
+    esperarPagoCopago: vi.fn(() => Promise.resolve({ referencia: "tx-1", valorPesos: 5000, fecha: "2026-10-22T13:00:00Z" })),
     radicar: vi.fn(() => Promise.resolve({ tipo: "radicada" as const, consecutivo: "PF-000001", estado: "EN_REVISION" as const })),
     ...cambios,
   };

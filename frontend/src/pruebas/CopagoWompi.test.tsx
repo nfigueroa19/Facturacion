@@ -22,13 +22,9 @@ async function irAlCopago(cambios: Partial<ClientePaciente>, navegador: Pasarela
 const campo = (nombre: string) => screen.getByLabelText(new RegExp(`copago\\.wompi\\.campo\\.${nombre}\\]`));
 
 describe("Copago con Wompi sandbox", () => {
-  it("paga con tarjeta, muestra el rechazo y reintenta con un checkout nuevo en cada intento", async () => {
-    const pagarCopago = vi
-      .fn<ClientePaciente["pagarCopago"]>()
-      .mockResolvedValueOnce({ tipo: "rechazado", motivo: "RECHAZADA" })
-      .mockResolvedValueOnce({ tipo: "pagado", pago: { referencia: "tx-2", valorPesos: 5000, fecha: "2026-10-24T13:00:00Z" } });
-    const navegador = pasarela({ pagar: vi.fn<PasarelaNavegador["pagar"]>().mockResolvedValueOnce("tx-1").mockResolvedValueOnce("tx-2") });
-    const paciente = await irAlCopago({ pagarCopago }, navegador);
+  it("muestra el rechazo de Wompi sin consultar al backend y reintenta con un checkout nuevo en cada intento", async () => {
+    const navegador = pasarela({ pagar: vi.fn<PasarelaNavegador["pagar"]>().mockResolvedValueOnce("DECLINED").mockResolvedValueOnce("APPROVED") });
+    const paciente = await irAlCopago({}, navegador);
 
     await userEvent.type(await screen.findByLabelText(/copago\.wompi\.campo\.numero\]/), "4242 4242 4242 4242");
     await userEvent.type(campo("titular"), "Paciente Prueba");
@@ -41,11 +37,35 @@ describe("Copago con Wompi sandbox", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("[copago.rechazo.RECHAZADA]");
     const tarjeta = { tipo: "CARD", numero: "4242424242424242", titular: "Paciente Prueba", mes: "05", anio: "29", cvc: "123" };
     expect(navegador.pagar).toHaveBeenLastCalledWith(CHECKOUT, tarjeta, "paciente@example.com");
+    expect(paciente.esperarPagoCopago).not.toHaveBeenCalled();
 
     await userEvent.click(screen.getByRole("button", { name: "[copago.wompi.pagar]" }));
     expect(await screen.findByRole("button", { name: "Enviar solicitud" })).toBeInTheDocument();
-    expect(pagarCopago).toHaveBeenLastCalledWith("token", "tx-2");
+    expect(paciente.esperarPagoCopago).toHaveBeenCalledOnce();
     expect(paciente.prepararCopago).toHaveBeenCalledTimes(3);
+  });
+
+  it("un ERROR de Wompi se muestra como falla de la pasarela sin consultar al backend", async () => {
+    const paciente = await irAlCopago({}, pasarela({ pagar: vi.fn<PasarelaNavegador["pagar"]>().mockResolvedValue("ERROR") }));
+    await pagarConNequi();
+    expect(await screen.findByRole("alert")).toHaveTextContent("[copago.rechazo.ERROR_PASARELA]");
+    expect(paciente.esperarPagoCopago).not.toHaveBeenCalled();
+  });
+
+  it("si el pago pendiente no se registra a tiempo, avisa que no pague otra vez y deja enviar sin pagar", async () => {
+    const esperarPagoCopago = vi.fn<ClientePaciente["esperarPagoCopago"]>().mockResolvedValue(null);
+    await irAlCopago({ esperarPagoCopago }, pasarela({ pagar: vi.fn<PasarelaNavegador["pagar"]>().mockResolvedValue("PENDING") }));
+    await pagarConNequi();
+    expect(await screen.findByRole("alert")).toHaveTextContent("[copago.wompi.sin-confirmar]");
+    expect(esperarPagoCopago).toHaveBeenCalledWith("token");
+    expect(screen.getByRole("button", { name: "Enviar sin pagar" })).toBeInTheDocument();
+  });
+
+  it("una falla de red al confirmar se informa como pago sin confirmar, no como error de Wompi", async () => {
+    const esperarPagoCopago = vi.fn<ClientePaciente["esperarPagoCopago"]>().mockRejectedValue(new TypeError("sin red"));
+    await irAlCopago({ esperarPagoCopago }, pasarela());
+    await pagarConNequi();
+    expect(await screen.findByRole("alert")).toHaveTextContent("[copago.wompi.sin-confirmar]");
   });
 
   it("no crea la transacción sin aceptar los dos contratos de Wompi", async () => {
@@ -62,14 +82,13 @@ describe("Copago con Wompi sandbox", () => {
   });
 
   it("distingue los datos rechazados por Wompi de una falla de conexión y no llama al backend", async () => {
-    const pagarCopago = vi.fn<ClientePaciente["pagarCopago"]>();
     const pagar = vi.fn<PasarelaNavegador["pagar"]>().mockRejectedValueOnce(new ErrorWompi("422")).mockRejectedValueOnce(new TypeError("sin red"));
-    await irAlCopago({ pagarCopago }, pasarela({ pagar }));
+    const paciente = await irAlCopago({}, pasarela({ pagar }));
     await pagarConNequi();
     expect(await screen.findByRole("alert")).toHaveTextContent("[copago.wompi.datos-invalidos]");
     await userEvent.click(screen.getByRole("button", { name: "[copago.wompi.pagar]" }));
     expect(await screen.findByText("[copago.wompi.error]")).toBeInTheDocument();
-    expect(pagarCopago).not.toHaveBeenCalled();
+    expect(paciente.esperarPagoCopago).not.toHaveBeenCalled();
   });
 
   it("con PSE carga los bancos del sandbox con la llave pública del checkout", async () => {

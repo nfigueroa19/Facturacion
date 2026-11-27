@@ -8,8 +8,8 @@ import java.time.Instant
 data class PagoCopago(val referencia: String, val copago: Copago, val fecha: Instant)
 
 /**
- * Lo que el navegador entrega después de cobrar: el ID de la transacción que creó en la pasarela. El número de la
- * tarjeta nunca llega al backend: el navegador la tokeniza directamente en Wompi, y así se mantiene el alcance PCI mínimo.
+ * ID de la transacción que la pasarela avisa por su URL de eventos. El número de la tarjeta nunca llega al backend: el
+ * navegador la tokeniza directamente en Wompi, y así se mantiene el alcance PCI mínimo.
  */
 @JvmInline
 value class TokenPago private constructor(val valor: String) {
@@ -20,17 +20,19 @@ value class TokenPago private constructor(val valor: String) {
     }
 }
 
-enum class MotivoRechazoPago { RECHAZADA, ERROR_PASARELA, MEDIO_INVALIDO }
-
 sealed interface ResultadoPasarela {
     data class Aprobado(val referencia: String) : ResultadoPasarela
 
-    data class Rechazado(val motivo: MotivoRechazoPago) : ResultadoPasarela
+    /** La transacción no existe, no es de este copago o la pasarela no la aprobó. */
+    data object NoAprobado : ResultadoPasarela
+
+    /** La pasarela no respondió o la transacción sigue en curso: se puede volver a verificar. */
+    data object NoDisponible : ResultadoPasarela
 }
 
-/** Verifica o ejecuta el cobro en la pasarela del hospital. El proveedor y el convenio siguen abiertos (P-14). */
+/** Verifica en la pasarela del hospital una transacción avisada. El proveedor y el convenio siguen abiertos (P-14). */
 fun interface PasarelaPagos {
-    fun cobrar(cita: Cita, copago: Copago, medio: TokenPago): ResultadoPasarela
+    fun verificar(cita: Cita, copago: Copago, transaccion: TokenPago): ResultadoPasarela
 }
 
 interface PagosCopago {

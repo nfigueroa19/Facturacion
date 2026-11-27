@@ -3,6 +3,7 @@ package com.hospital.facturacion.arranque
 import com.hospital.facturacion.api.contenido.rutasContenido
 import com.hospital.facturacion.api.facturador.rutasFacturador
 import com.hospital.facturacion.api.paciente.rutasPaciente
+import com.hospital.facturacion.api.pasarela.rutasPasarela
 import com.hospital.facturacion.api.personal.rutasPersonal
 import com.hospital.facturacion.api.plataforma.instalarAutenticacion
 import com.hospital.facturacion.api.plataforma.instalarPlataforma
@@ -53,6 +54,7 @@ fun Application.moduloCon(entorno: (String) -> String?) {
         rutasSalud()
         rutasContenido(contenido.textos, contenido.imagenes)
         rutasPaciente(prefactura.casosPaciente())
+        rutasPasarela(prefactura.registrarPagoNotificado())
         rutasFacturador(prefactura.casosFacturador())
         rutasPersonal(prefactura.casosPersonal())
         pruebas?.let { rutasPruebas(it) }

@@ -1,3 +1,4 @@
+import { pausaReal, type Pausa } from "./pausa";
 import type { CheckoutPago } from "./tipos";
 
 // API del sandbox documentada en https://docs.wompi.co/docs/colombia/ (consultada el 2026-10-24). El backend rechaza
@@ -15,16 +16,19 @@ export interface BancoPse {
   readonly nombre: string;
 }
 
+/** Estados de una transacción en Wompi. PENDING al final significa que Wompi no la finalizó mientras se consultaba. */
+export type EstadoTransaccion = "PENDING" | "APPROVED" | "DECLINED" | "VOIDED" | "ERROR";
+
 /** Wompi respondió 422: rechazó un dato del medio de pago (tarjeta, celular, documento o correo). */
 export class ErrorWompi extends Error {}
 
 export interface PasarelaNavegador {
   bancosPse(llavePublica: string): Promise<readonly BancoPse[]>;
   /**
-   * Tokeniza la tarjeta si hace falta, crea la transacción con la referencia y el monto del backend y espera a que Wompi
-   * la finalice. Devuelve su ID aunque siga PENDING: el backend decide si el copago quedó pagado.
+   * Crea la transacción con la referencia y el monto del backend y espera a que Wompi la finalice. El estado solo
+   * informa al pagador: el copago queda pagado cuando el backend recibe el evento firmado.
    */
-  pagar(checkout: CheckoutPago, medio: MedioWompi, correo: string): Promise<string>;
+  pagar(checkout: CheckoutPago, medio: MedioWompi, correo: string): Promise<EstadoTransaccion>;
 }
 
 const PSE_DESCRIPCION = "Copago consulta externa HSLV";
@@ -33,9 +37,7 @@ const PSE_DESCRIPCION = "Copago consulta externa HSLV";
 const CONSULTAS = 15;
 const ESPERA_MS = 2000;
 
-type Pausa = (ms: number) => Promise<void>;
-
-export function pasarelaWompi(pedir: typeof fetch = fetch, pausa: Pausa = (ms) => new Promise((r) => setTimeout(r, ms))): PasarelaNavegador {
+export function pasarelaWompi(pedir: typeof fetch = fetch, pausa: Pausa = pausaReal): PasarelaNavegador {
   async function wompi<T>(ruta: string, llave: string | null, cuerpo?: unknown): Promise<T> {
     const cabeceras: Record<string, string> = cuerpo === undefined ? {} : { "Content-Type": "application/json" };
     if (llave !== null) cabeceras.Authorization = `Bearer ${llave}`;
@@ -83,12 +85,12 @@ export function pasarelaWompi(pedir: typeof fetch = fetch, pausa: Pausa = (ms) =
         payment_method: await metodoDePago(checkout.llavePublica, medio),
         ...(checkout.firma === null ? {} : { signature: checkout.firma }),
       });
-      for (let consulta = 0; consulta < CONSULTAS; consulta++) {
-        const { status } = await wompi<{ status: string }>(`/transactions/${encodeURIComponent(transaccion.id)}`, null);
-        if (status !== "PENDING") break;
-        await pausa(ESPERA_MS);
+      let estado: EstadoTransaccion = "PENDING";
+      for (let consulta = 0; consulta < CONSULTAS && estado === "PENDING"; consulta++) {
+        if (consulta > 0) await pausa(ESPERA_MS);
+        ({ status: estado } = await wompi<{ status: EstadoTransaccion }>(`/transactions/${encodeURIComponent(transaccion.id)}`, null));
       }
-      return transaccion.id;
+      return estado;
     },
   };
 }

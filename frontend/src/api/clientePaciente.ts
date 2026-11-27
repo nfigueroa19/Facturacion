@@ -1,7 +1,6 @@
 import { ErrorApi, pedirJson, pedirSinRespuesta } from "./http";
-import type { CheckoutPago, ErrorCampo, EstadoPrefactura, MotivoRechazoPago, MotivoRechazoPdf, Pago, PrefacturaPaciente, TipoSoporte } from "./tipos";
-
-export type ResultadoPago = { readonly tipo: "pagado"; readonly pago: Pago } | { readonly tipo: "rechazado"; readonly motivo: MotivoRechazoPago };
+import { pausaReal, type Pausa } from "./pausa";
+import type { CheckoutPago, ErrorCampo, EstadoPrefactura, MotivoRechazoPdf, Pago, PrefacturaPaciente, TipoSoporte } from "./tipos";
 
 export type ResultadoCarga = { readonly tipo: "cargado" } | { readonly tipo: "rechazado"; readonly motivo: MotivoRechazoPdf };
 
@@ -22,12 +21,20 @@ export interface ClientePaciente {
   subirSoporte(token: string, tipo: TipoSoporte, archivo: Blob): Promise<ResultadoCarga>;
   /** Cada llamada trae una referencia y tokens de aceptación nuevos: Wompi no admite repetirlos. */
   prepararCopago(token: string): Promise<CheckoutPago>;
-  /** `medio` es el ID de la transacción de Wompi; nunca el número de la tarjeta. */
-  pagarCopago(token: string, medio: string): Promise<ResultadoPago>;
+  /**
+   * Consulta la prefactura hasta que aparezca el pago que el backend registra al recibir el evento de Wompi.
+   * Devuelve null si no aparece en el tiempo máximo.
+   */
+  esperarPagoCopago(token: string): Promise<Pago | null>;
   radicar(token: string, datos: Readonly<Record<string, string>>): Promise<ResultadoRadicacion>;
 }
 
-export function clientePacienteHttp(urlApi: string): ClientePaciente {
+// El evento de Wompi suele llegar en segundos; pasado este tiempo el portal deja de esperar, pero el backend registra
+// el pago cuando el evento llegue.
+const CONSULTAS_PAGO = 10;
+const ESPERA_PAGO_MS = 3000;
+
+export function clientePacienteHttp(urlApi: string, pausa: Pausa = pausaReal): ClientePaciente {
   const url = (ruta: string) => `${urlApi}/api/paciente${ruta}`;
   return {
     async iniciarSesion(identificacion, codigoAcceso) {
@@ -50,14 +57,13 @@ export function clientePacienteHttp(urlApi: string): ClientePaciente {
       }
     },
     prepararCopago: (token) => pedirJson(url("/copago/checkout"), { metodo: "POST", token }),
-    async pagarCopago(token, medio) {
-      try {
-        return { tipo: "pagado", pago: await pedirJson<Pago>(url("/copago"), { metodo: "POST", token, json: { token: medio } }) };
-      } catch (error) {
-        // Sin motivo en el detalle, el rechazo se trata como falla de la pasarela.
-        if (error instanceof ErrorApi && error.codigo === "pago-rechazado") return { tipo: "rechazado", motivo: (error.detalle[0] ?? "ERROR_PASARELA") as MotivoRechazoPago };
-        throw error;
+    async esperarPagoCopago(token) {
+      for (let consulta = 0; consulta < CONSULTAS_PAGO; consulta++) {
+        if (consulta > 0) await pausa(ESPERA_PAGO_MS);
+        const { pago } = await pedirJson<PrefacturaPaciente>(url("/prefactura"), { token });
+        if (pago !== null) return pago;
       }
+      return null;
     },
     async radicar(token, datos) {
       try {

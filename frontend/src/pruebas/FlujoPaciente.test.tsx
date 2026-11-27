@@ -34,7 +34,7 @@ describe("Flujo del paciente", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Enviar solicitud" }));
 
     expect(paciente.subirSoporte).toHaveBeenCalledTimes(2);
-    expect(paciente.pagarCopago).toHaveBeenCalledWith("token", "tx-1");
+    expect(paciente.esperarPagoCopago).toHaveBeenCalledWith("token");
     expect(paciente.radicar).toHaveBeenCalledWith("token", { "nombre-padre": "Padre de prueba" });
     expect(paciente.prefactura).toHaveBeenCalledTimes(2);
   });
@@ -45,7 +45,7 @@ describe("Flujo del paciente", () => {
     await userEvent.click(screen.getByRole("button", { name: "Continuar" }));
     await userEvent.click(await screen.findByRole("button", { name: "Continuar" }));
     await userEvent.click(await screen.findByRole("button", { name: "Enviar sin pagar" }));
-    expect(paciente.pagarCopago).not.toHaveBeenCalled();
+    expect(paciente.esperarPagoCopago).not.toHaveBeenCalled();
     expect(paciente.radicar).toHaveBeenCalled();
   });
 

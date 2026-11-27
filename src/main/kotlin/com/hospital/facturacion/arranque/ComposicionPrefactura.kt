@@ -10,6 +10,7 @@ import com.hospital.facturacion.domain.cita.CitaId
 import com.hospital.facturacion.domain.comunicacion.NotificadorPaciente
 import com.hospital.facturacion.domain.facturador.Facturador
 import com.hospital.facturacion.service.callcenter.ProgramarCita
+import com.hospital.facturacion.service.copago.RegistrarPagoNotificado
 import com.hospital.facturacion.service.comunicacion.ConsultarComunicaciones
 import com.hospital.facturacion.service.digiturno.AtenderLlegada
 import com.hospital.facturacion.service.facturador.AnularIngreso
@@ -26,7 +27,6 @@ import com.hospital.facturacion.service.facturador.RegistrarNovedad
 import com.hospital.facturacion.service.paciente.CargarSoporte
 import com.hospital.facturacion.service.paciente.ConsultarPrefacturaPaciente
 import com.hospital.facturacion.service.paciente.IniciarSesionPaciente
-import com.hospital.facturacion.service.paciente.PagarCopago
 import com.hospital.facturacion.service.paciente.PrepararPagoCopago
 import com.hospital.facturacion.service.paciente.RadicarSolicitud
 import kotlinx.serialization.json.Json
@@ -56,11 +56,14 @@ fun ComposicionPrefactura.casosPaciente() = with(persistencia) {
         consultar = ConsultarPrefacturaPaciente(solicitudes, soportes, pagos),
         cargarSoporte = CargarSoporte(solicitudes, soportes, configuracion.tamanoMaximoSoporteBytes),
         prepararPago = PrepararPagoCopago(solicitudes, pagos, pasarela.checkout),
-        pagarCopago = PagarCopago(solicitudes, pagos, pasarela.cobro, reloj),
         radicar = RadicarSolicitud(formulario, solicitudes, soportes, consecutivo, notificador, reloj),
         tamanoMaximoSoporteBytes = configuracion.tamanoMaximoSoporteBytes,
     )
 }
+
+/** Único camino que registra un pago de copago: el aviso firmado de la pasarela. */
+fun ComposicionPrefactura.registrarPagoNotificado() =
+    RegistrarPagoNotificado(pasarela.notificaciones, persistencia.agenda, persistencia.pagos, pasarela.verificacion, reloj)
 
 fun ComposicionPrefactura.casosFacturador() = with(persistencia) {
     CasosFacturador(

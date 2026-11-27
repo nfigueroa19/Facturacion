@@ -6,6 +6,12 @@
       "runtimeExecutable": "npm",
       "runtimeArgs": ["--prefix", "frontend", "run", "dev"],
       "port": 5173
+    },
+    {
+      "name": "frontend-cloudflare",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["--prefix", "frontend", "wrangler", "dev", "--cwd", "frontend", "--port", "8787", "--local", "--compatibility-date", "2026-10-13"],
+      "port": 8787
     }
   ]
 }

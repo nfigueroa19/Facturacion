@@ -82,14 +82,14 @@ export function FlujoRadicacion({ cliente, pasarela, token, prefactura, texto, o
     setIndice(indice + 1);
   };
 
-  const pagar = async (medio: string) => {
+  // Una falla de red aquí no dice nada del cobro, que ya salió hacia Wompi: se informa como pago sin confirmar.
+  const confirmar = async () => {
     try {
-      const resultado = await conSesion(() => cliente.pagarCopago(token, medio));
-      if (resultado.tipo === "rechazado") return `copago.rechazo.${resultado.motivo}`;
-      setPago(resultado.pago);
-      return null;
+      const registrado = await conSesion(() => cliente.esperarPagoCopago(token));
+      if (registrado !== null) setPago(registrado);
+      return registrado !== null;
     } catch {
-      return "copago.error";
+      return false;
     }
   };
 
@@ -142,7 +142,7 @@ export function FlujoRadicacion({ cliente, pasarela, token, prefactura, texto, o
           pago={pago}
           texto={texto}
           preparar={() => conSesion(() => cliente.prepararCopago(token))}
-          pagar={pagar}
+          confirmar={confirmar}
           pasarela={pasarela}
         />
       )}

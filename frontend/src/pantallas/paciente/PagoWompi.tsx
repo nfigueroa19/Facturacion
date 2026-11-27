@@ -1,6 +1,6 @@
 import { Alert, Button, Form, Label, Radio, RadioGroup } from "@heroui/react";
 import { useState, type FormEvent } from "react";
-import { ErrorWompi, type MedioWompi, type PasarelaNavegador } from "../../api/pasarelaWompi";
+import { ErrorWompi, type EstadoTransaccion, type MedioWompi, type PasarelaNavegador } from "../../api/pasarelaWompi";
 import type { CheckoutPago } from "../../api/tipos";
 import type { Texto } from "../../contenido/ContenidoContexto";
 import { conValores, pesos } from "../../formato";
@@ -14,13 +14,22 @@ interface Props {
   readonly checkout: CheckoutPago;
   readonly texto: Texto;
   readonly preparar: () => Promise<CheckoutPago>;
-  readonly pagar: (transaccion: string) => Promise<string | null>;
+  /** true si el backend ya registró el pago; false si no apareció en el tiempo máximo o no se pudo consultar. */
+  readonly confirmar: () => Promise<boolean>;
   readonly pasarela: PasarelaNavegador;
 }
 
 const MEDIOS = ["CARD", "NEQUI", "PSE"] as const;
 type TipoMedio = (typeof MEDIOS)[number];
-type Etapa = "inactivo" | "procesando" | "verificando";
+type Etapa = "inactivo" | "procesando" | "confirmando";
+type Aviso = { readonly tono: "danger" | "warning"; readonly clave: string };
+
+// APPROVED y PENDING no están aquí: en ambos casos el pago puede quedar registrado y el portal espera al backend.
+const RECHAZOS: Partial<Record<EstadoTransaccion, string>> = {
+  DECLINED: "copago.rechazo.RECHAZADA",
+  VOIDED: "copago.rechazo.RECHAZADA",
+  ERROR: "copago.rechazo.ERROR_PASARELA",
+};
 
 function leerMedio(tipo: TipoMedio, datos: FormData): MedioWompi {
   const campo = (nombre: string) => String(datos.get(nombre) ?? "").trim();
@@ -35,26 +44,32 @@ function leerMedio(tipo: TipoMedio, datos: FormData): MedioWompi {
 }
 
 /**
- * El navegador tokeniza la tarjeta y crea la transacción en Wompi sandbox con la referencia y el monto del backend; el
- * backend verifica la transacción antes de dar el copago por pagado. Un rechazo deja reintentar con otro medio.
+ * El copago queda pagado cuando el backend recibe el evento firmado de Wompi. Si no llega a tiempo, el aviso pide
+ * revisar antes de pagar otra vez, porque Wompi puede aprobarlo después.
  */
-export function PagoWompi({ valor, checkout, texto, preparar, pagar, pasarela }: Props) {
+export function PagoWompi({ valor, checkout, texto, preparar, confirmar, pasarela }: Props) {
   const [medio, setMedio] = useState<TipoMedio>("CARD");
   const [aceptacion, setAceptacion] = useState<Aceptacion>({ terminos: false, datos: false });
   const [faltaAceptar, setFaltaAceptar] = useState(false);
   const [etapa, setEtapa] = useState<Etapa>("inactivo");
-  const [rechazo, setRechazo] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<Aviso | null>(null);
+
+  const esperarRegistro = async () => {
+    setEtapa("confirmando");
+    if (!(await confirmar())) setAviso({ tono: "warning", clave: "copago.wompi.sin-confirmar" });
+  };
 
   const cobrar = async (datos: FormData) => {
     setEtapa("procesando");
-    setRechazo(null);
+    setAviso(null);
     try {
       const intento = await preparar();
-      const transaccion = await pasarela.pagar(intento, leerMedio(medio, datos), String(datos.get("correo") ?? "").trim());
-      setEtapa("verificando");
-      setRechazo(await pagar(transaccion));
+      const estado = await pasarela.pagar(intento, leerMedio(medio, datos), String(datos.get("correo") ?? "").trim());
+      const rechazo = RECHAZOS[estado];
+      if (rechazo === undefined) await esperarRegistro();
+      else setAviso({ tono: "danger", clave: rechazo });
     } catch (error) {
-      setRechazo(error instanceof ErrorWompi ? "copago.wompi.datos-invalidos" : "copago.wompi.error");
+      setAviso({ tono: "danger", clave: error instanceof ErrorWompi ? "copago.wompi.datos-invalidos" : "copago.wompi.error" });
     }
     setEtapa("inactivo");
   };
@@ -101,11 +116,11 @@ export function PagoWompi({ valor, checkout, texto, preparar, pagar, pasarela }:
           </Alert.Content>
         </Alert>
       )}
-      {rechazo !== null && (
-        <Alert status="danger" role="alert" className="aparicion-estado">
+      {aviso !== null && (
+        <Alert status={aviso.tono} role="alert" className="aparicion-estado">
           <Alert.Indicator />
           <Alert.Content>
-            <Alert.Description>{texto(rechazo)}</Alert.Description>
+            <Alert.Description>{texto(aviso.clave)}</Alert.Description>
           </Alert.Content>
         </Alert>
       )}

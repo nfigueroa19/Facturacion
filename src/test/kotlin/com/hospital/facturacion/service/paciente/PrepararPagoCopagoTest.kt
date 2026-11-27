@@ -37,9 +37,9 @@ class PrepararPagoCopagoTest {
 
     @Test
     fun `no prepara cobros sin copago, con la solicitud en revision ni con el copago ya pagado`() {
-        assertEquals(ResultadoPago.SinCopago, preparar().ejecutar(citaSinCopago))
-        assertEquals(ResultadoPago.NoEditable, preparar(EstadoPrefactura.EN_REVISION).ejecutar(citaConCopago))
+        assertEquals(ImpedimentoPago.SinCopago, preparar().ejecutar(citaSinCopago))
+        assertEquals(ImpedimentoPago.NoEditable, preparar(EstadoPrefactura.EN_REVISION).ejecutar(citaConCopago))
         pagos.guardar(citaConCopago.id, PagoCopago("REF-1", requireNotNull(citaConCopago.copago), relojDePrueba.instant()))
-        assertEquals(ResultadoPago.YaPagado, preparar().ejecutar(citaConCopago))
+        assertEquals(ImpedimentoPago.YaPagado, preparar().ejecutar(citaConCopago))
     }
 }

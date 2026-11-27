@@ -12,13 +12,12 @@ interface Props {
   readonly pago: Pago | null;
   readonly texto: Texto;
   readonly preparar: () => Promise<CheckoutPago>;
-  /** Devuelve null si el pago quedó aprobado, o la clave del texto que explica el rechazo. */
-  readonly pagar: (medio: string) => Promise<string | null>;
+  readonly confirmar: () => Promise<boolean>;
   readonly pasarela: PasarelaNavegador;
 }
 
 /** El pago en la web es opcional (RN-10): si la pasarela lo rechaza, el paciente reintenta o paga en ventanilla. */
-export function PasoCopago({ valor, pago, texto, preparar, pagar, pasarela }: Props) {
+export function PasoCopago({ valor, pago, texto, preparar, confirmar, pasarela }: Props) {
   return (
     <div className="flex flex-col gap-4">
       <div className="rounded-[6px] border border-border p-4">
@@ -35,7 +34,7 @@ export function PasoCopago({ valor, pago, texto, preparar, pagar, pasarela }: Pr
       ) : (
         <>
           <p className="text-base text-ink-muted">{texto("copago.ventanilla")}</p>
-          <MedioDePago valor={valor} texto={texto} preparar={preparar} pagar={pagar} pasarela={pasarela} />
+          <MedioDePago valor={valor} texto={texto} preparar={preparar} confirmar={confirmar} pasarela={pasarela} />
         </>
       )}
     </div>
@@ -43,7 +42,7 @@ export function PasoCopago({ valor, pago, texto, preparar, pagar, pasarela }: Pr
 }
 
 /** El primer checkout trae la llave pública y los enlaces de los contratos que el pagador acepta en el formulario. */
-function MedioDePago({ valor, texto, preparar, pagar, pasarela }: Omit<Props, "pago">) {
+function MedioDePago({ valor, texto, preparar, confirmar, pasarela }: Omit<Props, "pago">) {
   const { carga, recargar } = useCarga(() => preparar(), []);
   switch (carga.tipo) {
     case "cargando":
@@ -56,6 +55,6 @@ function MedioDePago({ valor, texto, preparar, pagar, pasarela }: Omit<Props, "p
     case "error":
       return <ErrorCarga texto={texto} titulo="copago.medio.error" onReintentar={recargar} />;
     case "lista":
-      return <PagoWompi valor={valor} checkout={carga.valor} texto={texto} preparar={preparar} pagar={pagar} pasarela={pasarela} />;
+      return <PagoWompi valor={valor} checkout={carga.valor} texto={texto} preparar={preparar} confirmar={confirmar} pasarela={pasarela} />;
   }
 }

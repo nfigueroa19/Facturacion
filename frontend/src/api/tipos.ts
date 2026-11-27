@@ -125,7 +125,6 @@ export interface DetalleSolicitud {
 }
 
 export type MotivoRechazoAtencion = "ESTADO_NO_PERMITE" | "SIN_INGRESO" | "INGRESO_YA_REGISTRADO" | "FUERA_DEL_DIA_DE_LA_CITA";
-export type MotivoRechazoPago = "RECHAZADA" | "ERROR_PASARELA" | "MEDIO_INVALIDO";
 
 export type ErrorNuevaCita = "IDENTIFICACION" | "CELULAR" | "FECHA" | "MEDICO" | "ESPECIALIDAD" | "COPAGO";
 
