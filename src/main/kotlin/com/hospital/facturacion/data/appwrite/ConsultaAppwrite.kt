@@ -10,6 +10,8 @@ class ConsultaAppwrite private constructor(val json: String) {
     companion object {
         fun igual(columna: String, valor: String) = de("equal", columna, JsonPrimitive(valor))
 
+        fun mayorQue(columna: String, valor: String) = de("greaterThan", columna, JsonPrimitive(valor))
+
         fun ascendente(columna: String) = de("orderAsc", columna)
 
         fun limite(filas: Int) = de("limit", null, JsonPrimitive(filas))

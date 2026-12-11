@@ -4,6 +4,7 @@ import com.hospital.facturacion.data.cita.BorradoPorCita
 import com.hospital.facturacion.domain.cita.AgendaCitas
 import com.hospital.facturacion.domain.cita.RegistroCitas
 import com.hospital.facturacion.domain.comunicacion.BandejaComunicaciones
+import com.hospital.facturacion.domain.copago.IntentosPago
 import com.hospital.facturacion.domain.copago.PagosCopago
 import com.hospital.facturacion.domain.digiturno.GeneradorTurnos
 import com.hospital.facturacion.domain.facturador.DirectorioFacturadores
@@ -21,6 +22,7 @@ class Persistencia(
     val registroCitas: RegistroCitas,
     val solicitudes: SolicitudPrefacturaRepositorio,
     val pagos: PagosCopago,
+    val intentosPago: IntentosPago,
     val consecutivo: GeneradorConsecutivo,
     val facturadores: DirectorioFacturadores,
     val soportes: AlmacenSoportes,

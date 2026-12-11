@@ -6,8 +6,7 @@ import type { ClienteFacturador } from "../api/clienteFacturador";
 import type { ClientePaciente } from "../api/clientePaciente";
 import type { ClientePersonal } from "../api/clientePersonal";
 import type { ClientePruebas } from "../api/clientePruebas";
-import type { PasarelaNavegador } from "../api/pasarelaWompi";
-import type { CatalogoPruebas, CheckoutPago, DetalleSolicitud, PrefacturaPaciente, ResumenSolicitud, Turno } from "../api/tipos";
+import type { CatalogoPruebas, DetalleSolicitud, EstadoCopago, PrefacturaPaciente, ResumenSolicitud, Turno } from "../api/tipos";
 import type { ClienteContenido, Textos } from "../contenido/clienteContenido";
 import { ProveedorContenido } from "../contenido/ContenidoContexto";
 
@@ -72,38 +71,17 @@ export const DETALLE: DetalleSolicitud = {
   atencion: { ingreso: null, intentosFallidos: [], factura: null, anulacion: null },
 };
 
-export const CHECKOUT: CheckoutPago = {
-  llavePublica: "pub_test_prueba",
-  referencia: "cita-1_0a0a",
-  montoCentavos: 500_000,
-  moneda: "COP",
-  firma: null,
-  aceptacion: {
-    terminos: { token: "tok-terminos", enlace: "https://wompi.test/reglamento.pdf" },
-    datosPersonales: { token: "tok-datos", enlace: "https://wompi.test/datos.pdf" },
-  },
-};
+export const PAGO_APROBADO: EstadoCopago = { estado: "PAGADO", pago: { referencia: "CUS-1", valorPesos: 5000, fecha: "2026-12-11T13:00:00Z" }, url: null };
+export const SIN_PAGO: EstadoCopago = { estado: "SIN_PAGO", pago: null, url: null };
+export const PAGINA_1CERO1 = "https://www.1cero1pay.com/pago/prueba";
 
-export function pasarela(cambios: Partial<PasarelaNavegador> = {}): PasarelaNavegador {
-  return {
-    bancosPse: vi.fn(() => Promise.resolve([{ codigo: "1", nombre: "Banco que aprueba" }])),
-    pagar: vi.fn(() => Promise.resolve("APPROVED" as const)),
-    ...cambios,
-  };
-}
-
-/** Diligencia el formulario de Wompi con Nequi, acepta los dos contratos y paga. */
-export async function pagarConNequi(celular = "3991111111") {
-  await userEvent.click(await screen.findByRole("radio", { name: "[copago.wompi.medio.NEQUI]" }));
-  await userEvent.type(screen.getByLabelText(/copago\.wompi\.campo\.celular\]/), celular);
-  await userEvent.type(screen.getByLabelText(/copago\.wompi\.campo\.correo\]/), "paciente@example.com");
-  await aceptarContratos();
-  await userEvent.click(screen.getByRole("button", { name: "[copago.wompi.pagar]" }));
-}
-
-export async function aceptarContratos() {
-  await userEvent.click(screen.getByRole("checkbox", { name: "[copago.wompi.aceptacion.terminos]" }));
-  await userEvent.click(screen.getByRole("checkbox", { name: "[copago.wompi.aceptacion.datos]" }));
+/** Diligencia los datos del pagador con cédula de ciudadanía y crea el cobro en 1cero1. */
+export async function llenarPagador(email = "pagador@example.com") {
+  await userEvent.type(await screen.findByLabelText(/copago\.pagador\.campo\.identificacion\]/), "1000000001");
+  await userEvent.type(screen.getByLabelText(/copago\.pagador\.campo\.nombre\]/), "Pagador de prueba");
+  await userEvent.type(screen.getByLabelText(/copago\.pagador\.campo\.email\]/), email);
+  await userEvent.type(screen.getByLabelText(/copago\.pagador\.campo\.telefono\]/), "3000000000");
+  await userEvent.click(screen.getByRole("button", { name: "[copago.pagador.continuar]" }));
 }
 
 export function clientePaciente(cambios: Partial<ClientePaciente> = {}): ClientePaciente {
@@ -111,8 +89,9 @@ export function clientePaciente(cambios: Partial<ClientePaciente> = {}): Cliente
     iniciarSesion: vi.fn(() => Promise.resolve("token")),
     prefactura: vi.fn(() => Promise.resolve(PREFACTURA)),
     subirSoporte: vi.fn(() => Promise.resolve({ tipo: "cargado" as const })),
-    prepararCopago: vi.fn(() => Promise.resolve(CHECKOUT)),
-    esperarPagoCopago: vi.fn(() => Promise.resolve({ referencia: "tx-1", valorPesos: 5000, fecha: "2026-10-22T13:00:00Z" })),
+    estadoCopago: vi.fn(() => Promise.resolve(SIN_PAGO)),
+    iniciarPagoCopago: vi.fn(() => Promise.resolve({ tipo: "abierto" as const, url: PAGINA_1CERO1 })),
+    esperarPagoCopago: vi.fn(() => Promise.resolve(PAGO_APROBADO)),
     radicar: vi.fn(() => Promise.resolve({ tipo: "radicada" as const, consecutivo: "PF-000001", estado: "EN_REVISION" as const })),
     ...cambios,
   };
@@ -183,7 +162,6 @@ export function montar(opciones: { contenido?: ClienteContenido; clientes?: Part
     facturador: clienteFacturador(),
     personal: clientePersonal(),
     pruebas: clientePruebas(),
-    pasarela: pasarela(),
     ...opciones.clientes,
   };
   return render(

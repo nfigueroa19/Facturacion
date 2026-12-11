@@ -18,7 +18,7 @@ import kotlin.text.Charsets.UTF_8
 
 /**
  * Filas de TablesDB en memoria, por tabla e ID, con las operaciones que usa `TablaAppwrite`: leer, reemplazar (PUT),
- * listar con `equal`, `orderAsc` y `limit`, incrementar y borrar. Para probar los reintentos, los próximos
+ * listar con `equal`, `greaterThan`, `orderAsc` y `limit`, incrementar y borrar. Para probar los reintentos, los próximos
  * [guardadosSinConfirmar] PUT responden `{}` sin guardar, como Appwrite Cloud, y las próximas [fallosServidor]
  * peticiones responden 503.
  */
@@ -63,6 +63,10 @@ private fun Map<String, JsonObject>.listar(consulta: String?): ByteArray {
     var filas = values.toList()
     consultas.filter { it.metodo == "equal" }.forEach { q ->
         filas = filas.filter { fila -> q.valores.any { it.jsonPrimitive.content == fila.valor(q.columna) } }
+    }
+    // Las fechas ISO 8601 con la misma precisión se comparan bien como texto.
+    consultas.filter { it.metodo == "greaterThan" }.forEach { q ->
+        filas = filas.filter { fila -> fila.valor(q.columna) > q.valores.single().jsonPrimitive.content }
     }
     consultas.filter { it.metodo == "orderAsc" }.forEach { q -> filas = filas.sortedBy { it.valor(q.columna) } }
     val limite = consultas.single { it.metodo == "limit" }.valores.single().jsonPrimitive.int

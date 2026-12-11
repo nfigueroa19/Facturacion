@@ -5,13 +5,15 @@ import com.hospital.facturacion.api.prefactura.CitaDto
 import com.hospital.facturacion.api.prefactura.NovedadDto
 import com.hospital.facturacion.api.prefactura.PagoDto
 import com.hospital.facturacion.api.prefactura.aDto
-import com.hospital.facturacion.domain.copago.ContratoPasarela
-import com.hospital.facturacion.domain.copago.IntencionPago
+import com.hospital.facturacion.domain.copago.CampoPagador
+import com.hospital.facturacion.domain.copago.Pagador
+import com.hospital.facturacion.domain.copago.TipoDocumentoPagador
 import com.hospital.facturacion.domain.formulario.ErrorCampo
 import com.hospital.facturacion.domain.formulario.FormularioPrefactura
 import com.hospital.facturacion.domain.prefactura.EstadoPrefactura
 import com.hospital.facturacion.domain.prefactura.SolicitudPrefactura
 import com.hospital.facturacion.domain.soporte.TipoSoporte
+import com.hospital.facturacion.service.copago.SituacionPago
 import com.hospital.facturacion.service.paciente.PrefacturaPaciente
 import kotlinx.serialization.Serializable
 
@@ -40,22 +42,27 @@ data class PrefacturaPacienteDto(
     val tamanoMaximoSoporteBytes: Int,
 )
 
-/** Parámetros para crear la transacción en Wompi desde el navegador. `firma` es null si el comercio no la exige. */
 @Serializable
-data class CheckoutDto(
-    val llavePublica: String,
-    val referencia: String,
-    val montoCentavos: Long,
-    val moneda: String,
-    val firma: String?,
-    val aceptacion: AceptacionDto,
+data class PagadorDto(
+    val tipoDocumento: TipoDocumentoPagador,
+    val identificacion: String,
+    val nombre: String,
+    val email: String,
+    val telefono: String,
 )
 
+/** Página de la pasarela donde el pagador paga; el portal la abre en otra pestaña. */
 @Serializable
-data class AceptacionDto(val terminos: ContratoDto, val datosPersonales: ContratoDto)
+data class InicioPagoDto(val url: String)
 
 @Serializable
-data class ContratoDto(val token: String, val enlace: String)
+data class ErroresPagadorDto(val errores: Set<CampoPagador>)
+
+enum class EstadoCopago { PAGADO, POR_PAGAR, EN_CURSO, SIN_PAGO, NO_DISPONIBLE }
+
+/** `url` solo viene en POR_PAGAR: la página del intento que el pagador aún no empezó. */
+@Serializable
+data class EstadoCopagoDto(val estado: EstadoCopago, val pago: PagoDto?, val url: String?)
 
 @Serializable
 data class DatosPacienteDto(val datos: Map<String, String>)
@@ -78,13 +85,12 @@ fun PrefacturaPaciente.aDto(formulario: FormularioPrefactura, tamanoMaximoSoport
 private fun SolicitudPrefactura.aDtoPaciente() =
     SolicitudPacienteDto(consecutivo.valor, estado, fechaEnvio.toString(), datos.valores, novedades.map { it.aDto() })
 
-fun IntencionPago.aDto() = CheckoutDto(
-    llavePublica,
-    referencia,
-    montoCentavos,
-    moneda,
-    firma,
-    AceptacionDto(aceptacion.terminos.aDto(), aceptacion.datosPersonales.aDto()),
-)
+fun PagadorDto.aDominio() = Pagador(tipoDocumento, identificacion.trim(), nombre.trim(), email.trim(), telefono.trim())
 
-private fun ContratoPasarela.aDto() = ContratoDto(token, enlace)
+fun SituacionPago.aDto() = when (this) {
+    is SituacionPago.Pagado -> EstadoCopagoDto(EstadoCopago.PAGADO, pago.aDto(), null)
+    is SituacionPago.PorPagar -> EstadoCopagoDto(EstadoCopago.POR_PAGAR, null, intento.url)
+    SituacionPago.EnCurso -> EstadoCopagoDto(EstadoCopago.EN_CURSO, null, null)
+    SituacionPago.SinPago -> EstadoCopagoDto(EstadoCopago.SIN_PAGO, null, null)
+    SituacionPago.NoDisponible -> EstadoCopagoDto(EstadoCopago.NO_DISPONIBLE, null, null)
+}

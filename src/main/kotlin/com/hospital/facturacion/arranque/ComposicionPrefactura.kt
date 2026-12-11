@@ -4,13 +4,17 @@ import com.hospital.facturacion.api.facturador.CasosFacturador
 import com.hospital.facturacion.api.paciente.CasosPaciente
 import com.hospital.facturacion.api.personal.CasosPersonal
 import com.hospital.facturacion.data.cita.GeneradorAccesoAleatorio
+import com.hospital.facturacion.data.copago.GeneradorFacturaAleatorio
 import com.hospital.facturacion.data.formulario.leerFormulario
 import com.hospital.facturacion.data.sesion.SesionesMemoria
 import com.hospital.facturacion.domain.cita.CitaId
 import com.hospital.facturacion.domain.comunicacion.NotificadorPaciente
+import com.hospital.facturacion.domain.copago.PasarelaPagos
 import com.hospital.facturacion.domain.facturador.Facturador
 import com.hospital.facturacion.service.callcenter.ProgramarCita
-import com.hospital.facturacion.service.copago.RegistrarPagoNotificado
+import com.hospital.facturacion.service.copago.ConciliarPagoCopago
+import com.hospital.facturacion.service.copago.ConciliarPagosPendientes
+import com.hospital.facturacion.service.copago.CrearCobroCopago
 import com.hospital.facturacion.service.comunicacion.ConsultarComunicaciones
 import com.hospital.facturacion.service.digiturno.AtenderLlegada
 import com.hospital.facturacion.service.facturador.AnularIngreso
@@ -27,17 +31,18 @@ import com.hospital.facturacion.service.facturador.RegistrarNovedad
 import com.hospital.facturacion.service.paciente.CargarSoporte
 import com.hospital.facturacion.service.paciente.ConsultarPrefacturaPaciente
 import com.hospital.facturacion.service.paciente.IniciarSesionPaciente
-import com.hospital.facturacion.service.paciente.PrepararPagoCopago
+import com.hospital.facturacion.service.paciente.IniciarPagoCopago
 import com.hospital.facturacion.service.paciente.RadicarSolicitud
 import kotlinx.serialization.json.Json
 import java.security.SecureRandom
 import java.time.Clock
+import java.time.Duration
 
 class ComposicionPrefactura(
     val configuracion: ConfiguracionSolicitudes,
     val persistencia: Persistencia,
     val notificador: NotificadorPaciente,
-    val pasarela: PasarelaCopago,
+    val pasarela: PasarelaPagos,
     val reloj: Clock,
     val aleatorio: SecureRandom,
 ) {
@@ -55,15 +60,17 @@ fun ComposicionPrefactura.casosPaciente() = with(persistencia) {
         iniciarSesion = IniciarSesionPaciente(agenda, sesionesPaciente),
         consultar = ConsultarPrefacturaPaciente(solicitudes, soportes, pagos),
         cargarSoporte = CargarSoporte(solicitudes, soportes, configuracion.tamanoMaximoSoporteBytes),
-        prepararPago = PrepararPagoCopago(solicitudes, pagos, pasarela.checkout),
+        iniciarPago = IniciarPagoCopago(solicitudes, conciliarPago(), CrearCobroCopago(pasarela, intentosPago, GeneradorFacturaAleatorio(aleatorio), reloj)),
+        conciliarPago = conciliarPago(),
         radicar = RadicarSolicitud(formulario, solicitudes, soportes, consecutivo, notificador, reloj),
         tamanoMaximoSoporteBytes = configuracion.tamanoMaximoSoporteBytes,
     )
 }
 
-/** Único camino que registra un pago de copago: el aviso firmado de la pasarela. */
-fun ComposicionPrefactura.registrarPagoNotificado() =
-    RegistrarPagoNotificado(pasarela.notificaciones, persistencia.agenda, persistencia.pagos, pasarela.verificacion, reloj)
+/** Único camino que registra un pago de copago: la consulta del intento en la pasarela. */
+fun ComposicionPrefactura.conciliarPago() = ConciliarPagoCopago(persistencia.pagos, persistencia.intentosPago, pasarela, reloj)
+
+fun ComposicionPrefactura.conciliarPendientes(ventana: Duration) = ConciliarPagosPendientes(persistencia.intentosPago, conciliarPago(), reloj, ventana)
 
 fun ComposicionPrefactura.casosFacturador() = with(persistencia) {
     CasosFacturador(

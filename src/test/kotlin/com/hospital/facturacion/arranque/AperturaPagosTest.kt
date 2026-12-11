@@ -1,47 +1,32 @@
 package com.hospital.facturacion.arranque
 
-import com.hospital.facturacion.data.copago.CheckoutWompi
-import com.hospital.facturacion.data.copago.EventosWompi
-import com.hospital.facturacion.data.copago.PasarelaWompi
+import com.hospital.facturacion.data.copago.Pasarela1Cero1
+import com.hospital.facturacion.data.copago.PasarelaNoConfigurada
 import com.hospital.facturacion.data.secretos.FuenteSecretos
 import com.hospital.facturacion.data.secretos.Secreto
-import com.hospital.facturacion.domain.copago.LecturaNotificacion
 import org.slf4j.LoggerFactory
 import java.net.http.HttpClient
-import java.security.SecureRandom
+import java.time.Clock
+import java.time.Duration
 import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
+import kotlin.test.assertSame
 
 class AperturaPagosTest {
-    private val registro = LoggerFactory.getLogger(javaClass)
+    private val configuracion = ConfiguracionPagos("https://1cero1.test/api/", "891501676", 802, Duration.ofMinutes(2), Duration.ofHours(72))
 
-    private fun abrir(llave: String = "pub_test_prueba", secretos: Map<String, String>? = null) = abrirPasarelaCopago(
-        ConfiguracionPagos("https://sandbox.wompi.co", llave),
-        secretos?.let(::FuenteEnMemoria),
-        HttpClient.newHttpClient(),
-        SecureRandom(),
-        registro,
-    )
+    private fun abrir(secretos: Map<String, String>?) =
+        abrirPasarelaCopago(configuracion, secretos?.let(::FuenteEnMemoria), HttpClient.newHttpClient(), Clock.systemUTC(), LoggerFactory.getLogger(javaClass))
 
     @Test
-    fun `usa Wompi sin almacen de secretos y con el secreto de integridad opcional`() {
-        assertIs<CheckoutWompi>(abrir().checkout)
-        assertIs<PasarelaWompi>(abrir(secretos = mapOf(ALIAS_WOMPI_INTEGRIDAD to "test_integrity_prueba")).verificacion)
+    fun `usa 1cero1 con usuario y clave en el almacen`() {
+        assertIs<Pasarela1Cero1>(abrir(mapOf(ALIAS_1CERO1_USUARIO to "usuario", ALIAS_1CERO1_CLAVE to "clave")))
     }
 
     @Test
-    fun `verifica los avisos con el secreto de eventos y sin el los rechaza`() {
-        assertIs<EventosWompi>(abrir(secretos = mapOf(ALIAS_WOMPI_EVENTOS to "test_events_prueba")).notificaciones)
-        assertEquals(LecturaNotificacion.FirmaInvalida, abrir().notificaciones.leer("{}"))
-    }
-
-    @Test
-    fun `detiene el arranque con llaves de produccion`() {
-        assertFailsWith<IllegalStateException> { abrir("pub_prod_prueba") }
-        assertFailsWith<IllegalStateException> { abrir(secretos = mapOf(ALIAS_WOMPI_INTEGRIDAD to "prod_integrity_prueba")) }
-        assertFailsWith<IllegalStateException> { abrir(secretos = mapOf(ALIAS_WOMPI_EVENTOS to "prod_events_prueba")) }
+    fun `sin almacen o sin alguno de los dos alias el pago en linea no esta disponible`() {
+        assertSame(PasarelaNoConfigurada, abrir(null))
+        assertSame(PasarelaNoConfigurada, abrir(mapOf(ALIAS_1CERO1_USUARIO to "usuario")))
     }
 }
 

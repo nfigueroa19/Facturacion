@@ -1,74 +1,92 @@
 package com.hospital.facturacion.api.paciente
 
-import com.hospital.facturacion.COMERCIO_WOMPI
-import com.hospital.facturacion.WompiDePrueba
-import com.hospital.facturacion.arranque.ALIAS_WOMPI_EVENTOS
+import com.hospital.facturacion.CONSULTAR_1CERO1
+import com.hospital.facturacion.CREAR_1CERO1
+import com.hospital.facturacion.LOGIN_1CERO1
+import com.hospital.facturacion.PasarelaHttpDePrueba
+import com.hospital.facturacion.arranque.ALIAS_1CERO1_CLAVE
+import com.hospital.facturacion.arranque.ALIAS_1CERO1_USUARIO
 import com.hospital.facturacion.arranque.campo
 import com.hospital.facturacion.arranque.enviar
 import com.hospital.facturacion.arranque.probarModulo
 import com.hospital.facturacion.arranque.radicarSolicitudCompleta
-import com.hospital.facturacion.arranque.subirPdf
 import com.hospital.facturacion.arranque.tokenPaciente
-import com.hospital.facturacion.eventoWompi
-import com.hospital.facturacion.transaccionWompi
+import com.hospital.facturacion.creada1Cero1
+import com.hospital.facturacion.token1Cero1
+import com.hospital.facturacion.transaccion1Cero1
 import io.ktor.client.HttpClient
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.testing.ApplicationTestBuilder
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-private const val EVENTOS = "/api/pasarela/wompi/eventos"
-private const val SECRETO = "test_events_prueba"
+private const val PAGADOR = """{"tipoDocumento":"CEDULA_CIUDADANIA","identificacion":"1000000001","nombre":"Pagador de prueba",
+    "email":"pagador@example.com","telefono":"3000000000"}"""
 
-/** El pago solo queda registrado por el aviso firmado de Wompi; el navegador no puede darlo por pagado. */
+/** Módulo completo con 1cero1 imitado localmente y credenciales de prueba en el almacén. */
+internal fun con1Cero1(temporal: Path, bloque: suspend ApplicationTestBuilder.(PasarelaHttpDePrueba) -> Unit) = PasarelaHttpDePrueba().use { api ->
+    api.responder(LOGIN_1CERO1, token1Cero1("tok-1"))
+    val secretos = mapOf(ALIAS_1CERO1_USUARIO to "usuario-prueba", ALIAS_1CERO1_CLAVE to "clave-prueba")
+    probarModulo(temporal, configuracionExtra = mapOf("prefactura.pagos.base1Cero1" to api.base), secretosExtra = secretos) { bloque(api) }
+}
+
+private suspend fun HttpClient.estadoCopago(token: String) = Json.parseToJsonElement(get("/api/paciente/copago") { bearerAuth(token) }.bodyAsText()).jsonObject
+
 class PagoCopagoPacienteTest {
     @TempDir
     lateinit var temporal: Path
 
-    private fun conEventos(bloque: suspend ApplicationTestBuilder.(WompiDePrueba) -> Unit) = WompiDePrueba().use { wompi ->
-        val configuracion = mapOf("prefactura.pagos.baseWompi" to wompi.base)
-        probarModulo(temporal, configuracionExtra = configuracion, secretosExtra = mapOf(ALIAS_WOMPI_EVENTOS to SECRETO)) { bloque(wompi) }
-    }
-
-    private suspend fun HttpClient.prefactura(token: String) = get("/api/paciente/prefactura") { bearerAuth(token) }
-
     @Test
-    fun `registra el pago del aviso aprobado una sola vez, radica y no admite cambios mientras esta en revision`() = conEventos { wompi ->
-        wompi.responder("/v1/merchants/info", 200, COMERCIO_WOMPI)
+    fun `abre el pago en 1cero1, lo registra al consultarlo aprobado y despues no cobra otra vez`() = con1Cero1(temporal) { api ->
+        api.responder(CREAR_1CERO1, creada1Cero1("https://www.1cero1pay.com/pago/abc"))
         val token = client.tokenPaciente()
-        val referencia = client.enviar("/api/paciente/copago/checkout", "", token).campo("referencia")
-        wompi.responder("/v1/transactions/tx-1", 200, transaccionWompi("tx-1", "DECLINED", referencia))
-        wompi.responder("/v1/transactions/tx-2", 200, transaccionWompi("tx-2", "APPROVED", referencia))
-        assertEquals(HttpStatusCode.OK, client.enviar(EVENTOS, eventoWompi(SECRETO, "tx-1", "DECLINED", referencia)).status)
-        assertEquals(HttpStatusCode.Unauthorized, client.enviar(EVENTOS, eventoWompi("test_events_otro", "tx-2", "APPROVED", referencia)).status)
-        assertTrue(client.prefactura(token).bodyAsText().contains(""""pago":null"""))
-        repeat(2) { assertEquals(HttpStatusCode.OK, client.enviar(EVENTOS, eventoWompi(SECRETO, "tx-2", "APPROVED", referencia)).status) }
-        assertTrue(client.prefactura(token).bodyAsText().contains(""""referencia":"tx-2""""))
-        assertEquals(HttpStatusCode.NotFound, client.enviar("/api/paciente/copago", """{"token":"tx-2"}""", token).status)
+        assertEquals("SIN_PAGO", client.estadoCopago(token).getValue("estado").jsonPrimitive.content)
+        assertEquals("https://www.1cero1pay.com/pago/abc", client.enviar("/api/paciente/copago/pago", PAGADOR, token).campo("url"))
+        val factura = Json.parseToJsonElement(api.recibidas(CREAR_1CERO1).single().cuerpo).jsonObject.getValue("Factura").jsonPrimitive.content
+        api.responder(CONSULTAR_1CERO1, transaccion1Cero1(factura, "PENDIENTE"))
+        assertEquals("EN_CURSO", client.estadoCopago(token).getValue("estado").jsonPrimitive.content)
+        assertEquals("pago-en-curso", client.enviar("/api/paciente/copago/pago", PAGADOR, token).campo("error"))
+        api.responder(CONSULTAR_1CERO1, transaccion1Cero1(factura, "APROBADA", cus = "CUS-77"))
+        val estado = client.estadoCopago(token)
+        assertEquals("PAGADO", estado.getValue("estado").jsonPrimitive.content)
+        assertEquals("CUS-77", estado.getValue("pago").jsonObject.getValue("referencia").jsonPrimitive.content)
+        assertTrue(client.get("/api/paciente/prefactura") { bearerAuth(token) }.bodyAsText().contains(""""referencia":"CUS-77""""))
         assertEquals("PF-000001", client.radicarSolicitudCompleta(token))
-        val prefactura = client.prefactura(token)
-        assertTrue(prefactura.bodyAsText().contains(""""estado":"EN_REVISION""""))
-        assertEquals("no-store", prefactura.headers["Cache-Control"])
-        assertEquals(HttpStatusCode.Conflict, client.subirPdf("AUTORIZACION", "%PDF-1.7", token).status)
-        assertEquals(HttpStatusCode.Conflict, client.enviar("/api/paciente/copago/checkout", "", token).status)
+        assertEquals(HttpStatusCode.Conflict, client.enviar("/api/paciente/copago/pago", PAGADOR, token).status)
+        assertEquals(1, api.recibidas(CREAR_1CERO1).size)
+    }
+}
+
+class PagoCopagoPacienteErroresTest {
+    @TempDir
+    lateinit var temporal: Path
+
+    @Test
+    fun `rechaza los datos del pagador invalidos sin llamar a la pasarela`() = con1Cero1(temporal) { api ->
+        val respuesta = client.enviar("/api/paciente/copago/pago", PAGADOR.replace("pagador@example.com", "sin-arroba"), client.tokenPaciente())
+        assertEquals(HttpStatusCode.UnprocessableEntity, respuesta.status)
+        assertTrue(respuesta.bodyAsText().contains("EMAIL"))
+        assertEquals(emptyList(), api.recibidas(CREAR_1CERO1))
     }
 
     @Test
-    fun `pide a Wompi reintentar el aviso si no responde al verificar la transaccion`() = conEventos { wompi ->
-        wompi.responder("/v1/merchants/info", 200, COMERCIO_WOMPI)
-        val referencia = client.enviar("/api/paciente/copago/checkout", "", client.tokenPaciente()).campo("referencia")
-        wompi.responder("/v1/transactions/tx-1", 500, "")
-        assertEquals(HttpStatusCode.ServiceUnavailable, client.enviar(EVENTOS, eventoWompi(SECRETO, "tx-1", "APPROVED", referencia)).status)
+    fun `sin respuesta de 1cero1 el pago no esta disponible`() = con1Cero1(temporal) {
+        val respuesta = client.enviar("/api/paciente/copago/pago", PAGADOR, client.tokenPaciente())
+        assertEquals(HttpStatusCode.ServiceUnavailable, respuesta.status)
+        assertEquals("pasarela-no-disponible", respuesta.campo("error"))
     }
 
     @Test
-    fun `sin secreto de eventos rechaza todos los avisos`() = conWompi(temporal) {
-        assertEquals(HttpStatusCode.Unauthorized, client.enviar(EVENTOS, eventoWompi(SECRETO, "tx-1", "APPROVED", "cita-1_a1")).status)
+    fun `sin credenciales en el almacen el pago en linea no esta disponible`() = probarModulo(temporal) {
+        assertEquals(HttpStatusCode.ServiceUnavailable, client.enviar("/api/paciente/copago/pago", PAGADOR, client.tokenPaciente()).status)
     }
 }

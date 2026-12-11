@@ -1,0 +1,928 @@
+openapi: 3.0.3
+info:
+  title: API de prefactura de consulta externa
+  version: 0.1.0
+  description: |
+    API del piloto de prefactura del Hospital Susana López de Valencia. Describe las rutas que existen hoy en el
+    backend (Ktor, Kotlin). El piloto usa solo datos ficticios.
+
+    Autenticación: las rutas protegidas piden la cabecera `Authorization: Bearer <token>`. El token se obtiene en
+    `/api/paciente/sesion` o `/api/facturador/sesion` y vence a las 8 horas. El token del paciente no abre rutas del
+    personal ni al revés.
+
+    Errores: las respuestas de error llevan `{ "error": "<código>", "detalle": [...] }`. El código es estable y el
+    frontend lo traduce a texto. Las respuestas con datos del paciente llevan `Cache-Control: no-store`.
+servers:
+  - url: https://api-facturacion.hosusana.com
+    description: Piloto (Render)
+tags:
+  - name: Paciente
+  - name: Facturador
+  - name: Call center
+  - name: Digiturno
+  - name: Personal
+  - name: Contenido
+  - name: Sistema
+
+paths:
+  /api/paciente/sesion:
+    post:
+      tags: [Paciente]
+      summary: Iniciar sesión del paciente
+      description: Identificación más el ID de acceso que el paciente recibe por SMS al asignarle la cita.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AccesoPaciente' }
+      responses:
+        '200':
+          description: Sesión abierta.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Token' }
+        '401': { $ref: '#/components/responses/Credenciales' }
+
+  /api/paciente/prefactura:
+    get:
+      tags: [Paciente]
+      summary: Ver la prefactura de la cita
+      description: Cita, campos del formulario, soportes cargados, pago y solicitud enviada.
+      security: [{ bearerPaciente: [] }]
+      responses:
+        '200':
+          description: Estado de la prefactura.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PrefacturaPaciente' }
+        '401': { $ref: '#/components/responses/SinSesion' }
+
+  /api/paciente/soportes/{tipo}:
+    put:
+      tags: [Paciente]
+      summary: Cargar un soporte en PDF
+      description: |
+        El cuerpo es el PDF tal cual, sin modificarlo. Se valida el tamaño máximo (el valor está en
+        `tamanoMaximoSoporteBytes` de la prefactura) y que empiece con la firma `%PDF-`. Repetir la carga reemplaza
+        el archivo anterior.
+      security: [{ bearerPaciente: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/TipoSoporte' }
+      requestBody:
+        required: true
+        content:
+          application/pdf:
+            schema: { type: string, format: binary }
+      responses:
+        '204': { description: Soporte guardado. }
+        '401': { $ref: '#/components/responses/SinSesion' }
+        '404': { description: Tipo de soporte desconocido. }
+        '409':
+          description: La solicitud ya no se puede editar.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422':
+          description: PDF rechazado. El código es `VACIO`, `EXCEDE_TAMANO` o `NO_ES_PDF`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /api/paciente/copago:
+    get:
+      tags: [Paciente]
+      summary: Estado del copago en la pasarela de 1cero1
+      description: |
+        Consulta en 1cero1 el último intento de la cita y, si quedó aprobado, registra el pago. 1cero1 no avisa los
+        pagos: el portal consulta esta ruta mientras el paciente paga y el servidor concilia los intentos recientes
+        cada pocos minutos.
+      security: [{ bearerPaciente: [] }]
+      responses:
+        '200':
+          description: Estado del copago.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EstadoCopago' }
+        '401': { $ref: '#/components/responses/SinSesion' }
+
+  /api/paciente/copago/pago:
+    post:
+      tags: [Paciente]
+      summary: Crear el cobro del copago en 1cero1
+      description: |
+        Crea la transacción en 1cero1 con los datos de quien paga y devuelve la página de pago, que el portal abre en
+        otra pestaña. Si el intento anterior sigue sin empezar, devuelve su página en lugar de crear otro cobro.
+      security: [{ bearerPaciente: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Pagador' }
+      responses:
+        '200':
+          description: Página de pago de 1cero1.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [url]
+                properties:
+                  url: { type: string, format: uri, description: Siempre https. }
+        '401': { $ref: '#/components/responses/SinSesion' }
+        '409':
+          description: |
+            No se puede crear el cobro. El código es `sin-copago`, `ya-pagado`, `no-editable` o `pago-en-curso`
+            (el banco aún no resuelve el intento anterior).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422':
+          description: Datos de quien paga fuera de los límites de 1cero1.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [errores]
+                properties:
+                  errores:
+                    type: array
+                    uniqueItems: true
+                    items: { type: string, enum: [IDENTIFICACION, NOMBRE, EMAIL, TELEFONO] }
+        '503':
+          description: 1cero1 no está disponible o el servidor no tiene sus credenciales (`pasarela-no-disponible`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /api/paciente/solicitud:
+    post:
+      tags: [Paciente]
+      summary: Enviar la solicitud de prefactura
+      description: Primer envío o reenvío después de novedades. Exige los datos del formulario y todos los soportes.
+      security: [{ bearerPaciente: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DatosPaciente' }
+      responses:
+        '200':
+          description: Solicitud radicada.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Radicacion' }
+        '401': { $ref: '#/components/responses/SinSesion' }
+        '409':
+          description: La solicitud ya no se puede editar (`no-editable`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422':
+          description: Datos inválidos o soportes faltantes.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErroresRadicacion' }
+
+  /api/facturador/sesion:
+    post:
+      tags: [Facturador]
+      summary: Iniciar sesión del personal
+      description: Esta sesión también abre las rutas de call center, digiturno, comunicaciones y pruebas.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AccesoFacturador' }
+      responses:
+        '200':
+          description: Sesión abierta.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SesionFacturador' }
+        '401': { $ref: '#/components/responses/Credenciales' }
+
+  /api/facturador/solicitudes:
+    get:
+      tags: [Facturador]
+      summary: Listar solicitudes
+      description: |
+        De la más antigua a la más reciente. Hoy devuelve todas las que coinciden, sin paginar.
+
+        Diseño pendiente (se implementa cuando se defina la base de datos del hospital): parámetros opcionales
+        `limite` (máximo 200) y `pagina`, con el total en la cabecera `X-Total-Count`. Sin parámetros, la respuesta
+        sigue igual. El recorte se hará en la consulta a la base, no en el servidor, y se acompañará de filtros por
+        identificación y fecha.
+      security: [{ bearerFacturador: [] }]
+      parameters:
+        - name: estado
+          in: query
+          required: false
+          schema: { $ref: '#/components/schemas/EstadoPrefactura' }
+      responses:
+        '200':
+          description: Resúmenes de solicitudes.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ResumenSolicitud' }
+        '400':
+          description: Estado desconocido (`estado`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/SinSesion' }
+
+  /api/facturador/solicitudes/{consecutivo}:
+    get:
+      tags: [Facturador]
+      summary: Ver el detalle de una solicitud
+      description: Datos con etiqueta, novedades, validación, checklist de revisión y registros de atención.
+      security: [{ bearerFacturador: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/Consecutivo' }
+      responses:
+        '200':
+          description: Detalle.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DetalleSolicitud' }
+        '401': { $ref: '#/components/responses/SinSesion' }
+        '404': { description: La solicitud no existe. }
+
+  /api/facturador/solicitudes/{consecutivo}/soportes/{tipo}:
+    get:
+      tags: [Facturador]
+      summary: Descargar un soporte
+      security: [{ bearerFacturador: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/Consecutivo' }
+        - { $ref: '#/components/parameters/TipoSoporte' }
+      responses:
+        '200':
+          description: El PDF cargado por el paciente.
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/SinSesion' }
+        '404': { description: No existe la solicitud, el tipo o el archivo. }
+
+  /api/facturador/solicitudes/{consecutivo}/aprobar:
+    post:
+      tags: [Facturador]
+      summary: Aprobar la solicitud
+      description: Exige que todos los ítems del checklist del detalle vengan marcados en `revisados`.
+      security: [{ bearerFacturador: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/Consecutivo' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [revisados]
+              properties:
+                revisados:
+                  type: array
+                  uniqueItems: true
+                  items: { $ref: '#/components/schemas/ItemRevision' }
+      responses:
+        '204': { description: Solicitud aprobada. }
+        '401': { $ref: '#/components/responses/SinSesion' }
+        '404': { description: La solicitud no existe. }
+        '409': { $ref: '#/components/responses/TransicionInvalida' }
+        '422':
+          description: Checklist incompleto. `detalle` lista los ítems faltantes.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /api/facturador/solicitudes/{consecutivo}/novedades:
+    post:
+      tags: [Facturador]
+      summary: Registrar una novedad
+      description: Deja la solicitud en PENDIENTE y genera el SMS de novedad al paciente.
+      security: [{ bearerFacturador: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/Consecutivo' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [descripcion]
+              properties:
+                descripcion: { type: string }
+      responses:
+        '204': { description: Novedad registrada. }
+        '401': { $ref: '#/components/responses/SinSesion' }
+        '404': { description: La solicitud no existe. }
+        '409': { $ref: '#/components/responses/TransicionInvalida' }
+        '422':
+          description: Descripción inválida (`novedad`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /api/facturador/solicitudes/{consecutivo}/llegada:
+    post:
+      tags: [Facturador]
+      summary: Confirmar la llegada del paciente
+      description: Pasa de APROBADO a LISTO_PARA_FACTURAR. Sin cuerpo.
+      security: [{ bearerFacturador: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/Consecutivo' }
+      responses:
+        '204': { description: Llegada confirmada. }
+        '401': { $ref: '#/components/responses/SinSesion' }
+        '404': { description: La solicitud no existe. }
+        '409': { $ref: '#/components/responses/TransicionInvalida' }
+
+  /api/facturador/solicitudes/{consecutivo}/ingreso:
+    post:
+      tags: [Facturador]
+      summary: Registrar el número de ingreso de Dinámica
+      security: [{ bearerFacturador: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/Consecutivo' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NumeroDinamica' }
+      responses:
+        '204': { description: Ingreso registrado. }
+        '401': { $ref: '#/components/responses/SinSesion' }
+        '404': { description: La solicitud no existe. }
+        '409': { $ref: '#/components/responses/ReglaOTransicion' }
+        '422': { $ref: '#/components/responses/DatoInvalido' }
+
+  /api/facturador/solicitudes/{consecutivo}/anulacion:
+    post:
+      tags: [Facturador]
+      summary: Anular el ingreso
+      description: Registra el motivo de la anulación (por ejemplo, inasistencia).
+      security: [{ bearerFacturador: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/Consecutivo' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Observacion' }
+      responses:
+        '204': { description: Ingreso anulado. }
+        '401': { $ref: '#/components/responses/SinSesion' }
+        '404': { description: La solicitud no existe. }
+        '409': { $ref: '#/components/responses/ReglaOTransicion' }
+        '422': { $ref: '#/components/responses/DatoInvalido' }
+
+  /api/facturador/solicitudes/{consecutivo}/intentos-facturacion:
+    post:
+      tags: [Facturador]
+      summary: Registrar un intento de facturación fallido
+      description: Guarda el error que devolvió Dinámica.
+      security: [{ bearerFacturador: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/Consecutivo' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Observacion' }
+      responses:
+        '204': { description: Intento registrado. }
+        '401': { $ref: '#/components/responses/SinSesion' }
+        '404': { description: La solicitud no existe. }
+        '409': { $ref: '#/components/responses/ReglaOTransicion' }
+        '422': { $ref: '#/components/responses/DatoInvalido' }
+
+  /api/facturador/solicitudes/{consecutivo}/factura:
+    post:
+      tags: [Facturador]
+      summary: Registrar el número de factura de Dinámica
+      description: Pasa la solicitud a FACTURADO.
+      security: [{ bearerFacturador: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/Consecutivo' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NumeroDinamica' }
+      responses:
+        '204': { description: Factura registrada. }
+        '401': { $ref: '#/components/responses/SinSesion' }
+        '404': { description: La solicitud no existe. }
+        '409': { $ref: '#/components/responses/ReglaOTransicion' }
+        '422': { $ref: '#/components/responses/DatoInvalido' }
+
+  /api/callcenter/citas:
+    post:
+      tags: [Call center]
+      summary: Asignar una cita
+      description: Crea la cita y envía al paciente el SMS con su ID de acceso. Usa la sesión del personal.
+      security: [{ bearerFacturador: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NuevaCita' }
+      responses:
+        '201':
+          description: Cita programada.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CitaProgramada' }
+        '401': { $ref: '#/components/responses/SinSesion' }
+        '422':
+          description: Datos inválidos.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [errores]
+                properties:
+                  errores:
+                    type: array
+                    items:
+                      type: string
+                      enum: [IDENTIFICACION, CELULAR, FECHA, MEDICO, ESPECIALIDAD, COPAGO]
+
+  /api/digiturno/llegadas:
+    post:
+      tags: [Digiturno]
+      summary: Registrar la lectura del digiturno
+      description: |
+        El paciente se identifica en el digiturno. Con la solicitud aprobada va a preconsulta; si no, a
+        facturación en ventanilla, con el motivo.
+      security: [{ bearerFacturador: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [identificacion]
+              properties:
+                identificacion: { type: string }
+      responses:
+        '200':
+          description: Turno asignado.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Turno' }
+        '401': { $ref: '#/components/responses/SinSesion' }
+
+  /api/personal/comunicaciones:
+    get:
+      tags: [Personal]
+      summary: Ver los SMS generados
+      description: Incluye los simulados, que no salieron del servidor.
+      security: [{ bearerFacturador: [] }]
+      responses:
+        '200':
+          description: Comunicaciones.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Comunicacion' }
+        '401': { $ref: '#/components/responses/SinSesion' }
+
+  /api/contenido/textos:
+    get:
+      tags: [Contenido]
+      summary: Textos institucionales de la interfaz
+      responses:
+        '200':
+          description: Textos configurados en `config/contenido.json`.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+
+  /api/contenido/imagenes/{clave}:
+    get:
+      tags: [Contenido]
+      summary: Imagen institucional
+      parameters:
+        - name: clave
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: La imagen.
+          content:
+            image/*:
+              schema: { type: string, format: binary }
+        '404': { description: No existe o no se puede servir. }
+
+  /api/dev/catalogo:
+    get:
+      tags: [Sistema]
+      summary: Catálogo de escenarios de prueba
+      description: |
+        Solo existe si el catálogo de pruebas está configurado. Es público: lo lee la pantalla de acceso para mostrar
+        las credenciales ficticias. No debe configurarse con datos reales.
+      responses:
+        '200':
+          description: Catálogo en JSON.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+
+  /api/dev/poblar:
+    post:
+      tags: [Sistema]
+      summary: Restablecer los escenarios de prueba
+      description: Borra y vuelve a sembrar los datos de prueba. Solo existe con el catálogo configurado.
+      security: [{ bearerFacturador: [] }]
+      responses:
+        '200':
+          description: Escenarios sembrados.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [escenarios]
+                properties:
+                  escenarios: { type: integer }
+        '401': { $ref: '#/components/responses/SinSesion' }
+
+  /salud:
+    get:
+      tags: [Sistema]
+      summary: Estado del servidor
+      responses:
+        '200':
+          description: El servidor responde.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  estado: { type: string, example: activo }
+
+components:
+  securitySchemes:
+    bearerPaciente:
+      type: http
+      scheme: bearer
+      description: Token de `/api/paciente/sesion`. Abre una sola cita.
+    bearerFacturador:
+      type: http
+      scheme: bearer
+      description: Token de `/api/facturador/sesion`. Sirve para todas las rutas del personal.
+
+  parameters:
+    Consecutivo:
+      name: consecutivo
+      in: path
+      required: true
+      description: Consecutivo de radicado de la solicitud.
+      schema: { type: string }
+    TipoSoporte:
+      name: tipo
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/TipoSoporte' }
+
+  responses:
+    Credenciales:
+      description: Credenciales incorrectas (`credenciales`).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    SinSesion:
+      description: Falta el token, es inválido o venció.
+    TransicionInvalida:
+      description: El estado actual no permite la acción (`transicion`). `detalle` trae el estado actual y el destino.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    ReglaOTransicion:
+      description: |
+        El estado actual no permite la acción (`transicion`) o se incumple una regla de atención (`atencion`).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    DatoInvalido:
+      description: Dato vacío o con formato inválido (`dato`).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string, description: Código estable. }
+        detalle:
+          type: array
+          items: { type: string }
+
+    EstadoPrefactura:
+      type: string
+      enum: [EN_REVISION, PENDIENTE, APROBADO, INGRESO_ANULADO, LISTO_PARA_FACTURAR, FACTURADO]
+    TipoSoporte:
+      type: string
+      enum: [AUTORIZACION, ORDEN_MEDICA]
+    ItemRevision:
+      type: string
+      enum: [DATOS, AUTORIZACION, ORDEN_MEDICA, COPAGO]
+    Regimen:
+      type: string
+      enum: [CONTRIBUTIVO, SUBSIDIADO]
+    TipoCampo:
+      type: string
+      enum: [TEXTO, FECHA, CORREO, TELEFONO]
+
+    AccesoPaciente:
+      type: object
+      required: [identificacion, codigoAcceso]
+      properties:
+        identificacion: { type: string }
+        codigoAcceso: { type: string }
+    Token:
+      type: object
+      required: [token]
+      properties:
+        token: { type: string }
+    AccesoFacturador:
+      type: object
+      required: [usuario, clave]
+      properties:
+        usuario: { type: string }
+        clave: { type: string }
+    SesionFacturador:
+      type: object
+      required: [token, nombre]
+      properties:
+        token: { type: string }
+        nombre: { type: string }
+
+    Cita:
+      type: object
+      required: [fecha, medico, especialidad, regimen]
+      properties:
+        fecha: { type: string, description: ISO 8601. }
+        medico: { type: string }
+        especialidad: { type: string }
+        regimen: { $ref: '#/components/schemas/Regimen' }
+        copagoPesos: { type: integer, format: int64, nullable: true }
+    Campo:
+      type: object
+      required: [clave, etiqueta, tipo, obligatorio]
+      properties:
+        clave: { type: string }
+        etiqueta: { type: string }
+        tipo: { $ref: '#/components/schemas/TipoCampo' }
+        obligatorio: { type: boolean }
+        ayuda: { type: string, nullable: true }
+    Pago:
+      type: object
+      required: [referencia, valorPesos, fecha]
+      properties:
+        referencia: { type: string }
+        valorPesos: { type: integer, format: int64 }
+        fecha: { type: string }
+    Novedad:
+      type: object
+      required: [descripcion, fecha]
+      properties:
+        descripcion: { type: string }
+        fecha: { type: string }
+
+    SolicitudPaciente:
+      type: object
+      required: [consecutivo, estado, fechaEnvio, datos, novedades]
+      properties:
+        consecutivo: { type: string }
+        estado: { $ref: '#/components/schemas/EstadoPrefactura' }
+        fechaEnvio: { type: string }
+        datos:
+          type: object
+          additionalProperties: { type: string }
+        novedades:
+          type: array
+          items: { $ref: '#/components/schemas/Novedad' }
+    PrefacturaPaciente:
+      type: object
+      required: [cita, formulario, soportes, tamanoMaximoSoporteBytes]
+      properties:
+        cita: { $ref: '#/components/schemas/Cita' }
+        formulario:
+          type: array
+          items: { $ref: '#/components/schemas/Campo' }
+        soportes:
+          type: array
+          uniqueItems: true
+          items: { $ref: '#/components/schemas/TipoSoporte' }
+        pago:
+          allOf: [{ $ref: '#/components/schemas/Pago' }]
+          nullable: true
+        solicitud:
+          allOf: [{ $ref: '#/components/schemas/SolicitudPaciente' }]
+          nullable: true
+        tamanoMaximoSoporteBytes: { type: integer }
+
+    Pagador:
+      type: object
+      description: Quien paga, que puede no ser el paciente. Límites de la pasarela de 1cero1.
+      required: [tipoDocumento, identificacion, nombre, email, telefono]
+      properties:
+        tipoDocumento: { type: string, enum: [CEDULA_CIUDADANIA, NIT, CEDULA_EXTRANJERIA] }
+        identificacion: { type: string, pattern: '^[0-9]{3,20}$' }
+        nombre: { type: string, maxLength: 100 }
+        email: { type: string, format: email, maxLength: 50 }
+        telefono: { type: string, pattern: '^[0-9]{7,20}$' }
+    EstadoCopago:
+      type: object
+      required: [estado]
+      properties:
+        estado:
+          type: string
+          enum: [PAGADO, POR_PAGAR, EN_CURSO, SIN_PAGO, NO_DISPONIBLE]
+          description: |
+            POR_PAGAR: el último intento sigue sin empezar. EN_CURSO: el banco aún no da un estado final.
+            SIN_PAGO: sin intentos o el último no se aprobó. NO_DISPONIBLE: 1cero1 no respondió.
+        pago:
+          allOf: [{ $ref: '#/components/schemas/Pago' }]
+          nullable: true
+          description: Solo con PAGADO.
+        url: { type: string, nullable: true, description: Página de pago del intento. Solo con POR_PAGAR. }
+
+    DatosPaciente:
+      type: object
+      required: [datos]
+      properties:
+        datos:
+          type: object
+          description: Clave del campo del formulario y su valor.
+          additionalProperties: { type: string }
+    Radicacion:
+      type: object
+      required: [consecutivo, estado]
+      properties:
+        consecutivo: { type: string }
+        estado: { $ref: '#/components/schemas/EstadoPrefactura' }
+    ErroresRadicacion:
+      type: object
+      required: [errores, soportesFaltantes]
+      properties:
+        errores:
+          type: object
+          description: Clave del campo y su error.
+          additionalProperties:
+            type: string
+            enum: [FALTA, FORMATO, LARGO]
+        soportesFaltantes:
+          type: array
+          items: { $ref: '#/components/schemas/TipoSoporte' }
+
+    ResumenSolicitud:
+      type: object
+      required: [consecutivo, estado, fechaEnvio, identificacion, cita, soportes]
+      properties:
+        consecutivo: { type: string }
+        estado: { $ref: '#/components/schemas/EstadoPrefactura' }
+        fechaEnvio: { type: string }
+        identificacion: { type: string }
+        cita: { $ref: '#/components/schemas/Cita' }
+        soportes:
+          type: array
+          items: { $ref: '#/components/schemas/TipoSoporte' }
+        pago:
+          allOf: [{ $ref: '#/components/schemas/Pago' }]
+          nullable: true
+    Registro:
+      type: object
+      required: [valor, facturador, fecha]
+      properties:
+        valor: { type: string }
+        facturador: { type: string }
+        fecha: { type: string }
+    Atencion:
+      type: object
+      required: [intentosFallidos]
+      properties:
+        ingreso:
+          allOf: [{ $ref: '#/components/schemas/Registro' }]
+          nullable: true
+        intentosFallidos:
+          type: array
+          items: { $ref: '#/components/schemas/Registro' }
+        factura:
+          allOf: [{ $ref: '#/components/schemas/Registro' }]
+          nullable: true
+        anulacion:
+          allOf: [{ $ref: '#/components/schemas/Registro' }]
+          nullable: true
+    DetalleSolicitud:
+      type: object
+      required: [resumen, datos, novedades, checklist, atencion]
+      properties:
+        resumen: { $ref: '#/components/schemas/ResumenSolicitud' }
+        datos:
+          type: array
+          items:
+            type: object
+            required: [clave, etiqueta, valor]
+            properties:
+              clave: { type: string }
+              etiqueta: { type: string }
+              valor: { type: string }
+        novedades:
+          type: array
+          items:
+            type: object
+            required: [descripcion, facturador, fecha]
+            properties:
+              descripcion: { type: string }
+              facturador: { type: string }
+              fecha: { type: string }
+        validacion:
+          type: object
+          nullable: true
+          properties:
+            facturador: { type: string }
+            fecha: { type: string }
+        checklist:
+          type: array
+          items: { $ref: '#/components/schemas/ItemRevision' }
+        atencion: { $ref: '#/components/schemas/Atencion' }
+
+    NumeroDinamica:
+      type: object
+      required: [numero]
+      description: Número de ingreso o de factura que el facturador copia desde Dinámica.
+      properties:
+        numero: { type: string }
+    Observacion:
+      type: object
+      required: [texto]
+      properties:
+        texto: { type: string }
+
+    NuevaCita:
+      type: object
+      required: [identificacion, celular, fecha, medico, especialidad, regimen]
+      properties:
+        identificacion: { type: string }
+        celular: { type: string, description: Celular colombiano de 10 dígitos que empieza por 3. }
+        fecha: { type: string, description: No puede ser un día pasado. }
+        medico: { type: string }
+        especialidad: { type: string }
+        regimen: { $ref: '#/components/schemas/Regimen' }
+        copagoPesos: { type: integer, format: int64, nullable: true }
+    Comunicacion:
+      type: object
+      required: [cita, motivo, destino, texto, estado, canal, fecha]
+      properties:
+        cita: { type: string }
+        motivo:
+          type: string
+          enum: [CITA_ASIGNADA, SOLICITUD_RADICADA, NOVEDAD_REGISTRADA]
+        destino: { type: string }
+        texto: { type: string }
+        estado:
+          type: string
+          enum: [ENVIADO, SIMULADO, FALLIDO]
+        canal: { type: string }
+        fecha: { type: string }
+    CitaProgramada:
+      type: object
+      required: [identificacion, cita, codigoAcceso]
+      properties:
+        identificacion: { type: string }
+        cita: { $ref: '#/components/schemas/Cita' }
+        codigoAcceso: { type: string }
+        sms:
+          allOf: [{ $ref: '#/components/schemas/Comunicacion' }]
+          nullable: true
+    Turno:
+      type: object
+      required: [turno, destino, novedades]
+      properties:
+        turno: { type: string, example: P-001 }
+        destino:
+          type: string
+          enum: [PRECONSULTA, FACTURACION]
+        motivo:
+          type: string
+          nullable: true
+          enum: [SIN_CITA_HOY, SIN_RADICAR, EN_REVISION, CON_NOVEDADES, INGRESO_ANULADO]
+        cita:
+          allOf: [{ $ref: '#/components/schemas/Cita' }]
+          nullable: true
+        consecutivo: { type: string, nullable: true }
+        estado:
+          allOf: [{ $ref: '#/components/schemas/EstadoPrefactura' }]
+          nullable: true
+        novedades:
+          type: array
+          items: { $ref: '#/components/schemas/Novedad' }

@@ -8,7 +8,9 @@ import com.hospital.facturacion.data.cita.FilaCita
 import com.hospital.facturacion.data.cita.sembrarCitas
 import com.hospital.facturacion.data.comunicacion.BandejaComunicacionesAppwrite
 import com.hospital.facturacion.data.comunicacion.FilaComunicacion
+import com.hospital.facturacion.data.copago.FilaIntentoPago
 import com.hospital.facturacion.data.copago.FilaPago
+import com.hospital.facturacion.data.copago.IntentosPagoAppwrite
 import com.hospital.facturacion.data.copago.PagosCopagoAppwrite
 import com.hospital.facturacion.data.digiturno.GeneradorTurnosAppwrite
 import com.hospital.facturacion.data.digiturno.prepararTurnos
@@ -53,19 +55,21 @@ fun persistenciaAppwrite(
     val agenda = AgendaCitasAppwrite(citas)
     val solicitudes = SolicitudPrefacturaRepositorioAppwrite(tabla("solicitudes", FilaSolicitud.serializer()), tabla("novedades", FilaNovedad.serializer()), Json)
     val pagos = PagosCopagoAppwrite(tabla("pagos_copago", FilaPago.serializer()))
+    val intentos = IntentosPagoAppwrite(tabla("intentos_pago", FilaIntentoPago.serializer()))
     val soportes = AlmacenSoportesAppwrite(cliente, configuracion.bucketAppwrite, tamanoMaximoSoporteBytes)
     return Persistencia(
         agenda = agenda,
         registroCitas = agenda,
         solicitudes = solicitudes,
         pagos = pagos,
+        intentosPago = intentos,
         consecutivo = GeneradorConsecutivoAppwrite(consecutivos),
         facturadores = DirectorioFacturadoresAppwrite(usuarios, ClavePbkdf2()),
         soportes = soportes,
         comunicaciones = BandejaComunicacionesAppwrite(tabla("comunicaciones", FilaComunicacion.serializer())),
         turnos = GeneradorTurnosAppwrite(consecutivos),
         // La cita se borra al final: si la limpieza se interrumpe, restablecer la vuelve a encontrar por identificación.
-        borrado = { cita -> listOf(solicitudes, pagos, soportes, agenda).forEach { it.eliminar(cita) } },
+        borrado = { cita -> listOf(solicitudes, pagos, intentos, soportes, agenda).forEach { it.eliminar(cita) } },
         cerrar = http::close,
     )
 }

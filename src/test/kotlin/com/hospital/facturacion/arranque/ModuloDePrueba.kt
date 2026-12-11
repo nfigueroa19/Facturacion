@@ -62,9 +62,12 @@ fun probarModulo(
             "prefactura.persistencia.bucketAppwrite" to BUCKET_APPWRITE_PRUEBA,
             "prefactura.persistencia.intentosAppwrite" to "3",
             "prefactura.persistencia.esperaInicialAppwriteMs" to "1",
-            // Sin Wompi: las pruebas que cobran pasan la base de una imitación local (`WompiDePrueba`).
-            "prefactura.pagos.baseWompi" to "http://127.0.0.1:1",
-            "prefactura.pagos.llavePublicaWompi" to "pub_test_prueba",
+            // Sin 1cero1: las pruebas que cobran pasan la base de una imitación local (`PasarelaHttpDePrueba`).
+            "prefactura.pagos.base1Cero1" to "http://127.0.0.1:1/",
+            "prefactura.pagos.codigoEntidad" to "891501676",
+            "prefactura.pagos.tramiteCopago" to "802",
+            "prefactura.pagos.minutosConciliacion" to "60",
+            "prefactura.pagos.horasVentanaConciliacion" to "72",
         ) + configuracionExtra
         config = MapApplicationConfig(*configuracion.toList().toTypedArray())
     }

@@ -33,8 +33,17 @@ data class ConfiguracionSolicitudes(
     val zonaHoraria: ZoneId,
 )
 
-/** La llave pública no es secreta: Wompi la publica en el navegador de cada pagador. */
-data class ConfiguracionPagos(val baseWompi: String, val llavePublicaWompi: String)
+/**
+ * Pasarela de 1cero1. `base1Cero1` termina en `/api/`; NIT y trámite no son secretos. Cada `intervaloConciliacion` se
+ * consultan los intentos de la `ventanaConciliacion` que siguen sin pago.
+ */
+data class ConfiguracionPagos(
+    val base1Cero1: String,
+    val codigoEntidad: String,
+    val tramiteCopago: Int,
+    val intervaloConciliacion: Duration,
+    val ventanaConciliacion: Duration,
+)
 
 data class ConfiguracionAplicacion(
     val contenido: ConfiguracionContenido,
@@ -82,7 +91,13 @@ fun ApplicationConfig.configuracionAplicacion(): ConfiguracionAplicacion {
             intentosAppwrite = valor("persistencia.intentosAppwrite").toInt(),
             esperaInicialAppwrite = Duration.ofMillis(valor("persistencia.esperaInicialAppwriteMs").toLong()),
         ),
-        pagos = ConfiguracionPagos(baseWompi = valor("pagos.baseWompi"), llavePublicaWompi = valor("pagos.llavePublicaWompi")),
+        pagos = ConfiguracionPagos(
+            base1Cero1 = valor("pagos.base1Cero1"),
+            codigoEntidad = valor("pagos.codigoEntidad"),
+            tramiteCopago = valor("pagos.tramiteCopago").toInt(),
+            intervaloConciliacion = Duration.ofMinutes(valor("pagos.minutosConciliacion").toLong()),
+            ventanaConciliacion = Duration.ofHours(valor("pagos.horasVentanaConciliacion").toLong()),
+        ),
     )
 }
 

@@ -51,7 +51,15 @@ prefactura:
     intentosAppwrite: "$HSLV_APPWRITE_INTENTOS:4"
     esperaInicialAppwriteMs: "$HSLV_APPWRITE_ESPERA_MS:250"
   pagos:
-    baseWompi: "$HSLV_WOMPI_BASE:https://sandbox.wompi.co"
-    # Llave de pruebas de "Tienda Wompi", el comercio de demostración del sandbox: permite pagar sin cuenta propia y no
-    # exige firma de integridad. Con un comercio propio se cambia aquí y se guarda wompi.integridad en el almacén.
-    llavePublicaWompi: "$HSLV_WOMPI_LLAVE_PUBLICA:pub_test_Q5yDA9xoKdePzhSGeVe9HAez7HgGORGf"
+    # Pasarela de 1cero1. No tiene ambiente de pruebas (P-34): pagar una transacción mueve dinero real. El usuario y la
+    # contraseña se leen del almacén de secretos con los alias pagos1cero1.usuario y pagos1cero1.clave; sin ellos el
+    # pago en línea no está disponible y el paciente paga en ventanilla.
+    base1Cero1: "$HSLV_1CERO1_BASE:https://www.1cero1pay.com/ApiPayment/api/"
+    # NIT del hospital (CodigoEntidad).
+    codigoEntidad: "$HSLV_1CERO1_ENTIDAD:891501676"
+    # Trámites con recaudo que 1cero1 asignó al hospital: 802 copagos, 803 cuotas moderadoras y 804 prefacturación
+    # parte ambulatoria. El portal solo cobra copago hasta resolver P-36.
+    tramiteCopago: "$HSLV_1CERO1_TRAMITE_COPAGO:802"
+    # La pasarela no avisa los pagos: cada tantos minutos se consultan los intentos recientes que siguen sin pago.
+    minutosConciliacion: "$HSLV_MINUTOS_CONCILIACION:2"
+    horasVentanaConciliacion: "$HSLV_HORAS_VENTANA_CONCILIACION:72"

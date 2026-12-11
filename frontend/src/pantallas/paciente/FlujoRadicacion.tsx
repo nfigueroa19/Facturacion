@@ -2,7 +2,6 @@ import { Alert, Button } from "@heroui/react";
 import { useEffect, useRef, useState } from "react";
 import type { ClientePaciente } from "../../api/clientePaciente";
 import { ErrorApi, esSesionVencida } from "../../api/http";
-import type { PasarelaNavegador } from "../../api/pasarelaWompi";
 import { TIPOS_SOPORTE, type ErrorCampo, type Pago, type PrefacturaPaciente, type TipoSoporte } from "../../api/tipos";
 import type { Texto } from "../../contenido/ContenidoContexto";
 import { IndicadorPasos, type Paso } from "./IndicadorPasos";
@@ -13,7 +12,6 @@ import { ResumenCita } from "./ResumenCita";
 
 interface Props {
   readonly cliente: ClientePaciente;
-  readonly pasarela: PasarelaNavegador;
   readonly token: string;
   readonly prefactura: PrefacturaPaciente;
   readonly texto: Texto;
@@ -23,7 +21,7 @@ interface Props {
 }
 
 /** Datos, soportes y copago (si la cita lo tiene). La solicitud se envía al final, en una sola petición. */
-export function FlujoRadicacion({ cliente, pasarela, token, prefactura, texto, onRadicada, onSesionVencida }: Props) {
+export function FlujoRadicacion({ cliente, token, prefactura, texto, onRadicada, onSesionVencida }: Props) {
   const pasos: readonly Paso[] = ["datos", "soportes", ...(prefactura.cita.copagoPesos === null ? [] : ["copago" as const])];
   const [indice, setIndice] = useState(0);
   const [valores, setValores] = useState<Readonly<Record<string, string>>>(prefactura.solicitud?.datos ?? {});
@@ -82,17 +80,6 @@ export function FlujoRadicacion({ cliente, pasarela, token, prefactura, texto, o
     setIndice(indice + 1);
   };
 
-  // Una falla de red aquí no dice nada del cobro, que ya salió hacia Wompi: se informa como pago sin confirmar.
-  const confirmar = async () => {
-    try {
-      const registrado = await conSesion(() => cliente.esperarPagoCopago(token));
-      if (registrado !== null) setPago(registrado);
-      return registrado !== null;
-    } catch {
-      return false;
-    }
-  };
-
   const sinPagar = paso === "copago" && pago === null;
   return (
     <section aria-labelledby="titulo-paso" className="aparicion-estado flex flex-col gap-6">
@@ -141,9 +128,10 @@ export function FlujoRadicacion({ cliente, pasarela, token, prefactura, texto, o
           valor={prefactura.cita.copagoPesos}
           pago={pago}
           texto={texto}
-          preparar={() => conSesion(() => cliente.prepararCopago(token))}
-          confirmar={confirmar}
-          pasarela={pasarela}
+          consultar={(senal) => conSesion(() => cliente.estadoCopago(token, senal))}
+          iniciar={(pagador) => conSesion(() => cliente.iniciarPagoCopago(token, pagador))}
+          esperar={(senal) => conSesion(() => cliente.esperarPagoCopago(token, senal))}
+          onPagado={setPago}
         />
       )}
       {paso !== "datos" && (

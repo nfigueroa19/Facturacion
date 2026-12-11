@@ -3,7 +3,6 @@ package com.hospital.facturacion.arranque
 import com.hospital.facturacion.api.contenido.rutasContenido
 import com.hospital.facturacion.api.facturador.rutasFacturador
 import com.hospital.facturacion.api.paciente.rutasPaciente
-import com.hospital.facturacion.api.pasarela.rutasPasarela
 import com.hospital.facturacion.api.personal.rutasPersonal
 import com.hospital.facturacion.api.plataforma.instalarAutenticacion
 import com.hospital.facturacion.api.plataforma.instalarPlataforma
@@ -14,11 +13,16 @@ import com.hospital.facturacion.data.facturador.GeneradorHashPbkdf2
 import com.hospital.facturacion.data.pruebas.facturadores
 import com.hospital.facturacion.data.pruebas.leerCatalogoPruebas
 import com.hospital.facturacion.service.comunicacion.NotificarPorSms
+import com.hospital.facturacion.service.copago.ConciliarPagosPendientes
 import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationStopped
 import io.ktor.server.application.log
 import io.ktor.server.netty.EngineMain
 import io.ktor.server.routing.routing
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import java.net.http.HttpClient
 import java.security.SecureRandom
@@ -45,8 +49,9 @@ fun Application.moduloCon(entorno: (String) -> String?) {
     monitor.subscribe(ApplicationStopped) { http.close() }
     val canalSms = abrirCanalSms(secretos, http, log)
     val notificador = NotificarPorSms(canalSms, persistencia.comunicaciones, PlantillasSmsContenido(contenido.fuente), reloj)
-    val pasarela = abrirPasarelaCopago(configuracion.pagos, secretos, http, aleatorio, log)
+    val pasarela = abrirPasarelaCopago(configuracion.pagos, secretos, http, reloj, log)
     val prefactura = ComposicionPrefactura(configuracion.solicitudes, persistencia, notificador, pasarela, reloj, aleatorio)
+    conciliarPeriodicamente(prefactura.conciliarPendientes(configuracion.pagos.ventanaConciliacion), configuracion.pagos.intervaloConciliacion)
     val pruebas = catalogo?.let { abrirPruebas(it, persistencia, reloj, log) }
     instalarPlataforma(configuracion.origenesCors)
     instalarAutenticacion(prefactura.sesionesPaciente, prefactura.sesionesFacturador)
@@ -54,9 +59,18 @@ fun Application.moduloCon(entorno: (String) -> String?) {
         rutasSalud()
         rutasContenido(contenido.textos, contenido.imagenes)
         rutasPaciente(prefactura.casosPaciente())
-        rutasPasarela(prefactura.registrarPagoNotificado())
         rutasFacturador(prefactura.casosFacturador())
         rutasPersonal(prefactura.casosPersonal())
         pruebas?.let { rutasPruebas(it) }
+    }
+}
+
+// Una falla de la pasarela o de la base no detiene la conciliación: el siguiente ciclo vuelve a intentar.
+private fun Application.conciliarPeriodicamente(conciliacion: ConciliarPagosPendientes, intervalo: Duration) {
+    launch(Dispatchers.IO) {
+        while (isActive) {
+            delay(intervalo.toMillis())
+            runCatching(conciliacion::ejecutar).onFailure { log.warn("Falló la conciliación de pagos: {}", it.javaClass.simpleName) }
+        }
     }
 }

@@ -11,14 +11,15 @@ import com.hospital.facturacion.domain.cita.Cita
 import com.hospital.facturacion.domain.formulario.FormularioPrefactura
 import com.hospital.facturacion.domain.soporte.MotivoRechazoPdf
 import com.hospital.facturacion.domain.soporte.TipoSoporte
+import com.hospital.facturacion.service.copago.ConciliarPagoCopago
 import com.hospital.facturacion.service.paciente.CargarSoporte
 import com.hospital.facturacion.service.paciente.ConsultarPrefacturaPaciente
 import com.hospital.facturacion.service.paciente.ImpedimentoPago
 import com.hospital.facturacion.service.paciente.IniciarSesionPaciente
-import com.hospital.facturacion.service.paciente.PrepararPagoCopago
+import com.hospital.facturacion.service.paciente.IniciarPagoCopago
 import com.hospital.facturacion.service.paciente.RadicarSolicitud
 import com.hospital.facturacion.service.paciente.ResultadoCarga
-import com.hospital.facturacion.service.paciente.ResultadoPreparacion
+import com.hospital.facturacion.service.paciente.ResultadoInicioPago
 import com.hospital.facturacion.service.paciente.ResultadoRadicacion
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
@@ -39,7 +40,8 @@ class CasosPaciente(
     val iniciarSesion: IniciarSesionPaciente,
     val consultar: ConsultarPrefacturaPaciente,
     val cargarSoporte: CargarSoporte,
-    val prepararPago: PrepararPagoCopago,
+    val iniciarPago: IniciarPagoCopago,
+    val conciliarPago: ConciliarPagoCopago,
     val radicar: RadicarSolicitud,
     val tamanoMaximoSoporteBytes: Int,
 )
@@ -55,7 +57,10 @@ fun Route.rutasPaciente(casos: CasosPaciente) {
         authenticate(AUTENTICACION_PACIENTE) {
             get("/prefactura") { conCita(casos) { call.respond(casos.consultar.ejecutar(it).aDto(casos.formulario, casos.tamanoMaximoSoporteBytes)) } }
             put("/soportes/{tipo}") { conCita(casos) { cargarSoporte(call, casos, it) } }
-            post("/copago/checkout") { conCita(casos) { call.responderPreparacion(casos.prepararPago.ejecutar(it)) } }
+            get("/copago") { conCita(casos) { call.respond(casos.conciliarPago.ejecutar(it.id).aDto()) } }
+            post("/copago/pago") {
+                conCita(casos) { call.responderInicio(casos.iniciarPago.ejecutar(it, call.receive<PagadorDto>().aDominio())) }
+            }
             post("/solicitud") {
                 conCita(casos) { call.responderRadicacion(casos.radicar.ejecutar(it, call.receive<DatosPacienteDto>().datos)) }
             }
@@ -81,9 +86,10 @@ private suspend fun cargarSoporte(call: ApplicationCall, casos: CasosPaciente, c
     }
 }
 
-private suspend fun ApplicationCall.responderPreparacion(resultado: ResultadoPreparacion) = when (resultado) {
-    is ResultadoPreparacion.Lista -> respond(resultado.intencion.aDto())
-    ResultadoPreparacion.PasarelaNoDisponible -> responderError(HttpStatusCode.ServiceUnavailable, "pasarela-no-disponible")
+private suspend fun ApplicationCall.responderInicio(resultado: ResultadoInicioPago) = when (resultado) {
+    is ResultadoInicioPago.Lista -> respond(InicioPagoDto(resultado.url))
+    is ResultadoInicioPago.DatosInvalidos -> respond(HttpStatusCode.UnprocessableEntity, ErroresPagadorDto(resultado.errores))
+    ResultadoInicioPago.PasarelaNoDisponible -> responderError(HttpStatusCode.ServiceUnavailable, "pasarela-no-disponible")
     is ImpedimentoPago -> responderImpedimento(resultado)
 }
 
@@ -91,6 +97,7 @@ private suspend fun ApplicationCall.responderImpedimento(impedimento: Impediment
     ImpedimentoPago.SinCopago -> responderError(HttpStatusCode.Conflict, "sin-copago")
     ImpedimentoPago.YaPagado -> responderError(HttpStatusCode.Conflict, "ya-pagado")
     ImpedimentoPago.NoEditable -> responderError(HttpStatusCode.Conflict, "no-editable")
+    ImpedimentoPago.EnCurso -> responderError(HttpStatusCode.Conflict, "pago-en-curso")
 }
 
 private suspend fun ApplicationCall.responderRadicacion(resultado: ResultadoRadicacion) = when (resultado) {

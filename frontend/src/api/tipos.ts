@@ -49,24 +49,26 @@ export interface Pago {
   readonly fecha: string;
 }
 
-/** Contrato de Wompi que el pagador acepta. El token sirve para una sola transacción. */
-export interface ContratoWompi {
-  readonly token: string;
-  readonly enlace: string;
+/** Tipos de documento que admite la pasarela de 1cero1. En PSE paga el titular de la cuenta, un adulto. */
+export const TIPOS_DOCUMENTO_PAGADOR = ["CEDULA_CIUDADANIA", "NIT", "CEDULA_EXTRANJERIA"] as const;
+export type TipoDocumentoPagador = (typeof TIPOS_DOCUMENTO_PAGADOR)[number];
+
+export type CampoPagador = "IDENTIFICACION" | "NOMBRE" | "EMAIL" | "TELEFONO";
+
+/** Quien paga el copago, que puede no ser el paciente. */
+export interface Pagador {
+  readonly tipoDocumento: TipoDocumentoPagador;
+  readonly identificacion: string;
+  readonly nombre: string;
+  readonly email: string;
+  readonly telefono: string;
 }
 
-/**
- * Parámetros del backend para crear la transacción en Wompi. `firma` es null si el comercio no exige firma de
- * integridad; el secreto nunca llega aquí.
- */
-export interface CheckoutPago {
-  readonly llavePublica: string;
-  readonly referencia: string;
-  readonly montoCentavos: number;
-  readonly moneda: string;
-  readonly firma: string | null;
-  readonly aceptacion: { readonly terminos: ContratoWompi; readonly datosPersonales: ContratoWompi };
-}
+/** Estado del copago según la pasarela. `url` solo viene en POR_PAGAR: la página del intento que aún no empezó. */
+export type EstadoCopago =
+  | { readonly estado: "PAGADO"; readonly pago: Pago; readonly url: null }
+  | { readonly estado: "POR_PAGAR"; readonly pago: null; readonly url: string }
+  | { readonly estado: "EN_CURSO" | "SIN_PAGO" | "NO_DISPONIBLE"; readonly pago: null; readonly url: null };
 
 export interface Novedad {
   readonly descripcion: string;

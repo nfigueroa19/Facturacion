@@ -1,7 +1,7 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { clientePaciente, montar, pagarConNequi, pdf, PREFACTURA } from "./dobles";
+import { clientePaciente, llenarPagador, montar, pdf, PREFACTURA } from "./dobles";
 
 async function ingresarHastaDatos(paciente = clientePaciente()) {
   montar({ clientes: { paciente } });
@@ -30,11 +30,11 @@ describe("Flujo del paciente", () => {
     await userEvent.click(screen.getByRole("button", { name: "Continuar" }));
 
     await screen.findByRole("heading", { name: "[copago.titulo]" });
-    await pagarConNequi();
+    await llenarPagador();
     await userEvent.click(await screen.findByRole("button", { name: "Enviar solicitud" }));
 
     expect(paciente.subirSoporte).toHaveBeenCalledTimes(2);
-    expect(paciente.esperarPagoCopago).toHaveBeenCalledWith("token");
+    expect(paciente.esperarPagoCopago).toHaveBeenCalledWith("token", expect.any(AbortSignal));
     expect(paciente.radicar).toHaveBeenCalledWith("token", { "nombre-padre": "Padre de prueba" });
     expect(paciente.prefactura).toHaveBeenCalledTimes(2);
   });
@@ -45,7 +45,7 @@ describe("Flujo del paciente", () => {
     await userEvent.click(screen.getByRole("button", { name: "Continuar" }));
     await userEvent.click(await screen.findByRole("button", { name: "Continuar" }));
     await userEvent.click(await screen.findByRole("button", { name: "Enviar sin pagar" }));
-    expect(paciente.esperarPagoCopago).not.toHaveBeenCalled();
+    expect(paciente.iniciarPagoCopago).not.toHaveBeenCalled();
     expect(paciente.radicar).toHaveBeenCalled();
   });
 

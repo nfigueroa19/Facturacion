@@ -4,6 +4,7 @@ import com.hospital.facturacion.data.cita.AgendaCitasMemoria
 import com.hospital.facturacion.data.cita.CitaRegistrada
 import com.hospital.facturacion.data.cita.leerCitasPrueba
 import com.hospital.facturacion.data.comunicacion.BandejaComunicacionesPostgres
+import com.hospital.facturacion.data.copago.IntentosPagoPostgres
 import com.hospital.facturacion.data.copago.PagosCopagoPostgres
 import com.hospital.facturacion.data.digiturno.GeneradorTurnosPostgres
 import com.hospital.facturacion.data.facturador.ClavePbkdf2
@@ -57,6 +58,7 @@ private fun persistenciaPostgres(
         registroCitas = agenda,
         solicitudes = SolicitudPrefacturaRepositorioPostgres(base, Json),
         pagos = PagosCopagoPostgres(base),
+        intentosPago = IntentosPagoPostgres(base),
         consecutivo = GeneradorConsecutivoPostgres(base),
         facturadores = DirectorioFacturadoresPostgres(base, ClavePbkdf2()),
         soportes = AlmacenSoportesPostgres(base, tamanoMaximoSoporteBytes),
