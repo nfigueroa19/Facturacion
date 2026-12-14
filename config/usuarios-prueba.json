@@ -38,7 +38,7 @@
       ]
     },
     {
-      "escenario": "Copago en línea con 1cero1",
+      "escenario": "Copago en línea",
       "identificacion": "2222222222",
       "codigoAcceso": "COPAGO",
       "diasDesdeHoy": 0,
@@ -48,8 +48,8 @@
       "etapa": "SIN_RADICAR",
       "pasos": [
         "Ingrese en / y llegue al paso del copago.",
-        "Escriba datos ficticios de quien paga y abra la página de 1cero1. No hay ambiente de pruebas: pagar cobra 5.000 pesos reales.",
-        "Si cancela en 1cero1 o el banco rechaza, la pantalla lo informa y permite reintentar. Si paga, queda pagado y puede radicar."
+        "Escriba datos ficticios de quien paga y abra la página de pago.",
+        "Si cancela o el banco rechaza, la pantalla lo informa y permite reintentar. Si paga, queda pagado y puede radicar."
       ]
     },
     {

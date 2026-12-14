@@ -36,10 +36,7 @@ export function PasoCopago({ valor, pago, texto, consultar, iniciar, esperar, on
       ) : (
         <>
           <p className="text-base text-ink-muted">{texto("copago.ventanilla")}</p>
-          <div className="flex flex-col items-start gap-1">
-            <h2 className="text-lg font-bold text-ink">{texto("copago.linea.titulo")}</h2>
-            <p className="text-sm text-ink-subtle">{texto("copago.linea.dinero-real")}</p>
-          </div>
+          <h2 className="text-lg font-bold text-ink">{texto("copago.linea.titulo")}</h2>
           <EstadoInicial valor={valor} texto={texto} consultar={consultar} iniciar={iniciar} esperar={esperar} onPagado={onPagado} />
         </>
       )}
