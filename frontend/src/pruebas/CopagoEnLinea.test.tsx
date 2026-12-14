@@ -43,7 +43,7 @@ describe("Copago con la pasarela de 1cero1", () => {
     await irAlCopago();
     await llenarPagador();
     expect(await screen.findByText("[copago.pagado]")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Enviar solicitud" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Continuar" })).toBeInTheDocument();
   });
 
   it("si 1cero1 no aprueba, vuelve al formulario con el aviso para intentar de nuevo", async () => {
@@ -89,7 +89,7 @@ describe("Copago con un intento anterior o con la pasarela caída", () => {
     await irAlCopago({ iniciarPagoCopago: vi.fn(() => Promise.resolve({ tipo: "impedido" as const, motivo: "pasarela-no-disponible" as const })) });
     await llenarPagador();
     expect(await screen.findByRole("status")).toHaveTextContent("[copago.no-disponible]");
-    expect(screen.getByRole("button", { name: "Enviar sin pagar" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Pagar en ventanilla" })).toBeInTheDocument();
   });
 
   it("un pago ya registrado en otra pestaña aparece al abrir el paso", async () => {

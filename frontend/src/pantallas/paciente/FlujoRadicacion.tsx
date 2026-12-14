@@ -9,6 +9,7 @@ import { PasoCopago } from "./PasoCopago";
 import { PasoDatos } from "./PasoDatos";
 import { PasoSoportes } from "./PasoSoportes";
 import { ResumenCita } from "./ResumenCita";
+import { ResumenSolicitud } from "./ResumenSolicitud";
 
 interface Props {
   readonly cliente: ClientePaciente;
@@ -22,7 +23,7 @@ interface Props {
 
 /** Datos, soportes y copago (si la cita lo tiene). La solicitud se envía al final, en una sola petición. */
 export function FlujoRadicacion({ cliente, token, prefactura, texto, onRadicada, onSesionVencida }: Props) {
-  const pasos: readonly Paso[] = ["datos", "soportes", ...(prefactura.cita.copagoPesos === null ? [] : ["copago" as const])];
+  const pasos: readonly Paso[] = ["datos", "soportes", ...(prefactura.cita.copagoPesos === null ? [] : ["copago" as const]), "resumen"];
   const [indice, setIndice] = useState(0);
   const [valores, setValores] = useState<Readonly<Record<string, string>>>(prefactura.solicitud?.datos ?? {});
   const [erroresServidor, setErroresServidor] = useState<Readonly<Record<string, ErrorCampo>>>({});
@@ -132,6 +133,17 @@ export function FlujoRadicacion({ cliente, token, prefactura, texto, onRadicada,
           iniciar={(pagador) => conSesion(() => cliente.iniciarPagoCopago(token, pagador))}
           esperar={(senal) => conSesion(() => cliente.esperarPagoCopago(token, senal))}
           onPagado={setPago}
+        />
+      )}
+      {paso === "resumen" && (
+        <ResumenSolicitud
+          campos={prefactura.formulario}
+          valores={valores}
+          cargados={cargados}
+          cita={prefactura.cita}
+          pago={pago}
+          texto={texto}
+          onCambiar={(destino) => irA(destino, null)}
         />
       )}
       {paso !== "datos" && (

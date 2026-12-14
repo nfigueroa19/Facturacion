@@ -31,7 +31,10 @@ describe("Flujo del paciente", () => {
 
     await screen.findByRole("heading", { name: "[copago.titulo]" });
     await llenarPagador();
-    await userEvent.click(await screen.findByRole("button", { name: "Enviar solicitud" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Continuar" }));
+    await screen.findByRole("heading", { name: "[resumen.titulo]" });
+    expect(screen.getByText("Padre de prueba")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Enviar solicitud" }));
 
     expect(paciente.subirSoporte).toHaveBeenCalledTimes(2);
     expect(paciente.esperarPagoCopago).toHaveBeenCalledWith("token", expect.any(AbortSignal));
@@ -44,7 +47,9 @@ describe("Flujo del paciente", () => {
     await userEvent.type(screen.getByLabelText(/Nombre del padre/), "Padre");
     await userEvent.click(screen.getByRole("button", { name: "Continuar" }));
     await userEvent.click(await screen.findByRole("button", { name: "Continuar" }));
-    await userEvent.click(await screen.findByRole("button", { name: "Enviar sin pagar" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Pagar en ventanilla" }));
+    await screen.findByRole("heading", { name: "[resumen.titulo]" });
+    await userEvent.click(screen.getByRole("button", { name: "Enviar solicitud" }));
     expect(paciente.iniciarPagoCopago).not.toHaveBeenCalled();
     expect(paciente.radicar).toHaveBeenCalled();
   });

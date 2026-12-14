@@ -1,12 +1,12 @@
 import type { Texto } from "../../contenido/ContenidoContexto";
 import { conValores } from "../../formato";
 
-export type Paso = "datos" | "soportes" | "copago" | "confirmacion";
+export type Paso = "datos" | "soportes" | "copago" | "resumen" | "confirmacion";
 
 export function IndicadorPasos({ pasos, actual, texto }: { pasos: readonly Paso[]; actual: number; texto: Texto }) {
   return (
     <nav aria-label={texto("pasos.etiqueta")}>
-      <p className="text-sm font-medium text-ink-muted">{conValores(texto("pasos.progreso"), { actual: actual + 1, total: pasos.length })}</p>
+      <p className="text-sm font-medium text-ink-muted">{conValores(texto("pasos.progreso"), { actual: actual + 1, total: pasos.length, nombre: texto(`pasos.${pasos[actual] ?? "datos"}`) })}</p>
       <ol className="mt-2 grid gap-2" style={{ gridTemplateColumns: `repeat(${pasos.length}, minmax(0, 1fr))` }}>
         {pasos.map((paso, i) => (
           <li key={paso} aria-current={i === actual ? "step" : undefined} className="flex flex-col gap-1">
