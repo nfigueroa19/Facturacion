@@ -70,6 +70,17 @@ describe("Copago con la pasarela de 1cero1", () => {
 });
 
 describe("Copago con un intento anterior o con la pasarela caída", () => {
+  it("mientras consulta si ya hay un pago, deshabilita volver y pagar en ventanilla", async () => {
+    let responder: (estado: EstadoCopago) => void = () => {};
+    await irAlCopago({ estadoCopago: vi.fn(() => new Promise<EstadoCopago>((resolver) => (responder = resolver))) });
+    expect(screen.getByRole("button", { name: "[pasos.volver]" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Pagar en ventanilla" })).toBeDisabled();
+    responder(SIN_PAGO);
+    expect(await screen.findByRole("button", { name: "[copago.pagador.continuar]" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "[pasos.volver]" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Pagar en ventanilla" })).toBeEnabled();
+  });
+
   it("un pago en curso de otra sesión no ofrece crear otro cobro", async () => {
     const paciente = await irAlCopago({ estadoCopago: vi.fn(() => Promise.resolve(EN_CURSO)), esperarPagoCopago: vi.fn(() => new Promise<EstadoCopago>(() => {})) });
     expect(await screen.findByRole("status")).toHaveTextContent("[copago.en-curso]");

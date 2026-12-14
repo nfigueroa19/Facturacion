@@ -31,6 +31,7 @@ export function FlujoRadicacion({ cliente, token, prefactura, texto, onRadicada,
   const [pago, setPago] = useState<Pago | null>(prefactura.pago);
   const [aviso, setAviso] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
+  const [verificandoPago, setVerificandoPago] = useState(false);
   const titulo = useRef<HTMLHeadingElement>(null);
   const paso = pasos[indice] ?? "datos";
   const esUltimo = indice === pasos.length - 1;
@@ -133,6 +134,7 @@ export function FlujoRadicacion({ cliente, token, prefactura, texto, onRadicada,
           iniciar={(pagador) => conSesion(() => cliente.iniciarPagoCopago(token, pagador))}
           esperar={(senal) => conSesion(() => cliente.esperarPagoCopago(token, senal))}
           onPagado={setPago}
+          onVerificando={setVerificandoPago}
         />
       )}
       {paso === "resumen" && (
@@ -148,10 +150,10 @@ export function FlujoRadicacion({ cliente, token, prefactura, texto, onRadicada,
       )}
       {paso !== "datos" && (
         <div className="flex flex-col-reverse gap-3 sm:flex-row">
-          <Button variant="outline" size="lg" onPress={() => irA(pasos[indice - 1] ?? "datos", null)} isDisabled={enviando} className="w-full sm:w-auto">
+          <Button variant="outline" size="lg" onPress={() => irA(pasos[indice - 1] ?? "datos", null)} isDisabled={enviando || verificandoPago} className="w-full sm:w-auto">
             {texto("pasos.volver")}
           </Button>
-          <Button variant={sinPagar ? "outline" : "primary"} size="lg" isPending={enviando} onPress={continuar} className="w-full sm:w-auto">
+          <Button variant={sinPagar ? "outline" : "primary"} size="lg" isPending={enviando} isDisabled={verificandoPago} onPress={continuar} className="w-full sm:w-auto">
             {texto(sinPagar ? "copago.sin-pagar" : esUltimo ? "envio.boton" : "pasos.continuar")}
           </Button>
         </div>

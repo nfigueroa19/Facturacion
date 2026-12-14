@@ -16,10 +16,12 @@ interface Props {
   readonly iniciar: (pagador: Pagador) => Promise<ResultadoInicioPago>;
   readonly esperar: (senal: AbortSignal) => Promise<EstadoCopago>;
   readonly onPagado: (pago: Pago) => void;
+  /** true mientras se consulta si ya hay un pago; el flujo bloquea sus botones para que no se salte el paso a medias. */
+  readonly onVerificando: (verificando: boolean) => void;
 }
 
 /** El pago en la web es opcional (RN-10): si la pasarela lo rechaza, el paciente reintenta o paga en ventanilla. */
-export function PasoCopago({ valor, pago, texto, consultar, iniciar, esperar, onPagado }: Props) {
+export function PasoCopago({ valor, pago, texto, consultar, iniciar, esperar, onPagado, onVerificando }: Props) {
   return (
     <div className="flex flex-col gap-4">
       <div className="rounded-[6px] border border-border p-4">
@@ -37,7 +39,7 @@ export function PasoCopago({ valor, pago, texto, consultar, iniciar, esperar, on
         <>
           <p className="text-base text-ink-muted">{texto("copago.ventanilla")}</p>
           <h2 className="text-lg font-bold text-ink">{texto("copago.linea.titulo")}</h2>
-          <EstadoInicial valor={valor} texto={texto} consultar={consultar} iniciar={iniciar} esperar={esperar} onPagado={onPagado} />
+          <EstadoInicial valor={valor} texto={texto} consultar={consultar} iniciar={iniciar} esperar={esperar} onPagado={onPagado} onVerificando={onVerificando} />
         </>
       )}
     </div>
@@ -45,8 +47,13 @@ export function PasoCopago({ valor, pago, texto, consultar, iniciar, esperar, on
 }
 
 /** Al abrir el paso se pregunta por un intento anterior: el paciente pudo pagar en otra pestaña o en otra sesión. */
-function EstadoInicial({ valor, texto, consultar, iniciar, esperar, onPagado }: Omit<Props, "pago">) {
+function EstadoInicial({ valor, texto, consultar, iniciar, esperar, onPagado, onVerificando }: Omit<Props, "pago">) {
   const { carga, recargar } = useCarga((senal) => consultar(senal), []);
+  useEffect(() => {
+    onVerificando(carga.tipo === "cargando");
+    return () => onVerificando(false);
+    // `onVerificando` es un `setState`: no cambia entre renders.
+  }, [carga.tipo]);
   const pagado = carga.tipo === "lista" && carga.valor.estado === "PAGADO" ? carga.valor.pago : null;
   useEffect(() => {
     if (pagado !== null) onPagado(pagado);
