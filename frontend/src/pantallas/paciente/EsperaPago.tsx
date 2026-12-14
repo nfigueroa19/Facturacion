@@ -1,6 +1,8 @@
 import { Alert, Button } from "@heroui/react";
+import { useState } from "react";
 import type { Texto } from "../../contenido/ContenidoContexto";
 import { conValores, pesos } from "../../formato";
+import { AvisoSalidaPago } from "./AvisoSalidaPago";
 
 interface Props {
   readonly valor: number;
@@ -17,8 +19,10 @@ interface Props {
  * Un enlace real evita que el navegador lo bloquee como ventana emergente.
  */
 export function EsperaPago({ valor, url, texto, consultando, onVerificar }: Props) {
+  const [avisoAbierto, setAvisoAbierto] = useState(url !== null);
   return (
     <div className="flex flex-col items-start gap-4">
+      {url !== null && <AvisoSalidaPago valor={valor} url={url} texto={texto} abierto={avisoAbierto} onCerrar={() => setAvisoAbierto(false)} />}
       {url !== null && (
         <>
           <p className="text-base text-ink">{texto("copago.abierto.instrucciones")}</p>

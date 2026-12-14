@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { ClientePaciente } from "../api/clientePaciente";
@@ -25,11 +25,15 @@ describe("Copago con la pasarela de 1cero1", () => {
     const esperarPagoCopago = vi.fn<ClientePaciente["esperarPagoCopago"]>(() => new Promise(() => {}));
     const paciente = await irAlCopago({ esperarPagoCopago });
     await llenarPagador();
-    const enlace = await screen.findByRole("link", { name: "[copago.abierto.ir]" });
+    const aviso = await screen.findByRole("dialog");
+    expect(within(aviso).getByText("[copago.aviso.titulo]")).toBeInTheDocument();
+    const enlace = within(aviso).getByRole("link", { name: "[copago.abierto.ir]" });
     expect(enlace).toHaveAttribute("href", PAGINA_1CERO1);
     expect(enlace).toHaveAttribute("target", "_blank");
     expect(enlace).toHaveAttribute("rel", "noopener noreferrer");
-    expect(screen.getByRole("status")).toHaveTextContent("[copago.esperando]");
+    await userEvent.click(within(aviso).getByRole("button", { name: "[copago.aviso.volver]" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("[copago.esperando]");
+    expect(screen.getByRole("link", { name: "[copago.abierto.ir]" })).toHaveAttribute("href", PAGINA_1CERO1);
     expect(paciente.iniciarPagoCopago).toHaveBeenCalledWith("token", {
       tipoDocumento: "CEDULA_CIUDADANIA",
       identificacion: "1000000001",
@@ -57,6 +61,7 @@ describe("Copago con la pasarela de 1cero1", () => {
     const esperarPagoCopago = vi.fn<ClientePaciente["esperarPagoCopago"]>().mockResolvedValueOnce(EN_CURSO).mockResolvedValueOnce(PAGO_APROBADO);
     await irAlCopago({ esperarPagoCopago });
     await llenarPagador();
+    await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "[copago.aviso.volver]" }));
     expect(await screen.findByRole("status")).toHaveTextContent("[copago.sin-confirmar]");
     expect(screen.getByRole("link", { name: "[copago.abierto.ir]" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "[copago.verificar]" }));
