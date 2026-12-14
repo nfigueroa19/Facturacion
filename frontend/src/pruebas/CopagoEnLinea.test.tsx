@@ -17,6 +17,9 @@ async function irAlCopago(cambios: Partial<ClientePaciente> = {}) {
   await userEvent.type(await screen.findByLabelText(/Nombre del padre/), "Padre");
   await userEvent.click(screen.getByRole("button", { name: "Continuar" }));
   await userEvent.click(await screen.findByRole("button", { name: "Continuar" }));
+  await screen.findByRole("heading", { name: "[resumen.titulo]" });
+  await userEvent.click(screen.getByRole("button", { name: "Continuar" }));
+  await screen.findByRole("heading", { name: "[copago.titulo]" });
   return paciente;
 }
 
@@ -47,7 +50,7 @@ describe("Copago con la pasarela de 1cero1", () => {
     await irAlCopago();
     await llenarPagador();
     expect(await screen.findByText("[copago.pagado]")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Continuar" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Enviar solicitud" })).toBeInTheDocument();
   });
 
   it("si 1cero1 no aprueba, vuelve al formulario con el aviso para intentar de nuevo", async () => {

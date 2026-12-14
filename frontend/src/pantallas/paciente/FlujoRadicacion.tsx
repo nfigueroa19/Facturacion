@@ -21,9 +21,9 @@ interface Props {
   readonly onSesionVencida: () => void;
 }
 
-/** Datos, soportes y copago (si la cita lo tiene). La solicitud se envía al final, en una sola petición. */
+/** Datos, soportes, revisión y copago (si la cita lo tiene). La solicitud se envía en el último paso, en una sola petición. */
 export function FlujoRadicacion({ cliente, token, prefactura, texto, onRadicada, onSesionVencida }: Props) {
-  const pasos: readonly Paso[] = ["datos", "soportes", ...(prefactura.cita.copagoPesos === null ? [] : ["copago" as const]), "resumen"];
+  const pasos: readonly Paso[] = ["datos", "soportes", "resumen", ...(prefactura.cita.copagoPesos === null ? [] : ["copago" as const])];
   const [indice, setIndice] = useState(0);
   const [valores, setValores] = useState<Readonly<Record<string, string>>>(prefactura.solicitud?.datos ?? {});
   const [erroresServidor, setErroresServidor] = useState<Readonly<Record<string, ErrorCampo>>>({});
@@ -32,6 +32,8 @@ export function FlujoRadicacion({ cliente, token, prefactura, texto, onRadicada,
   const [aviso, setAviso] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [verificandoPago, setVerificandoPago] = useState(false);
+  // Al corregir desde la revisión, "Continuar" regresa a ella en vez de recorrer otra vez los pasos que ya estaban bien.
+  const [corrigiendo, setCorrigiendo] = useState(false);
   const titulo = useRef<HTMLHeadingElement>(null);
   const paso = pasos[indice] ?? "datos";
   const esUltimo = indice === pasos.length - 1;
@@ -43,9 +45,10 @@ export function FlujoRadicacion({ cliente, token, prefactura, texto, onRadicada,
     else titulo.current?.focus();
   }, [indice]);
 
-  const irA = (destino: Paso, clave: string | null) => {
+  const irA = (destino: Paso, clave: string | null, desdeRevision = false) => {
     setIndice(Math.max(0, pasos.indexOf(destino)));
     setAviso(clave);
+    setCorrigiendo(desdeRevision);
   };
 
   const conSesion = async <T,>(accion: () => Promise<T>): Promise<T> => {
@@ -64,9 +67,9 @@ export function FlujoRadicacion({ cliente, token, prefactura, texto, onRadicada,
       const resultado = await conSesion(() => cliente.radicar(token, valores));
       if (resultado.tipo === "radicada") return onRadicada();
       setErroresServidor(resultado.errores);
-      if (Object.keys(resultado.errores).length > 0) return irA("datos", "envio.datos-invalidos");
+      if (Object.keys(resultado.errores).length > 0) return irA("datos", "envio.datos-invalidos", true);
       setCargados(new Set(TIPOS_SOPORTE.filter((tipo) => !resultado.soportesFaltantes.includes(tipo))));
-      irA("soportes", "soportes.faltan");
+      irA("soportes", "soportes.faltan", true);
     } catch (error) {
       if (error instanceof ErrorApi && error.estado === 409) onRadicada();
       else setAviso("envio.error-conexion");
@@ -78,6 +81,7 @@ export function FlujoRadicacion({ cliente, token, prefactura, texto, onRadicada,
   const continuar = () => {
     if (paso === "soportes" && TIPOS_SOPORTE.some((tipo) => !cargados.has(tipo))) return setAviso("soportes.faltan");
     if (esUltimo) return void enviar();
+    if (corrigiendo) return irA("resumen", null);
     setAviso(null);
     setIndice(indice + 1);
   };
@@ -142,15 +146,14 @@ export function FlujoRadicacion({ cliente, token, prefactura, texto, onRadicada,
           campos={prefactura.formulario}
           valores={valores}
           cargados={cargados}
-          cita={prefactura.cita}
-          pago={pago}
+          conCopago={prefactura.cita.copagoPesos !== null}
           texto={texto}
-          onCambiar={(destino) => irA(destino, null)}
+          onCambiar={(destino) => irA(destino, null, true)}
         />
       )}
       {paso !== "datos" && (
         <div className="flex flex-col-reverse gap-3 sm:flex-row">
-          <Button variant="outline" size="lg" onPress={() => irA(pasos[indice - 1] ?? "datos", null)} isDisabled={enviando || verificandoPago} className="w-full sm:w-auto">
+          <Button variant="outline" size="lg" onPress={() => irA(corrigiendo ? "resumen" : (pasos[indice - 1] ?? "datos"), null)} isDisabled={enviando || verificandoPago} className="w-full sm:w-auto">
             {texto("pasos.volver")}
           </Button>
           <Button variant={sinPagar ? "outline" : "primary"} size="lg" isPending={enviando} isDisabled={verificandoPago} onPress={continuar} className="w-full sm:w-auto">

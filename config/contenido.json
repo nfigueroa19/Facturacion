@@ -90,7 +90,7 @@
     "copago.no-aprobado": "No se aprobó el pago. Puede intentarlo de nuevo o pagar en la ventanilla el día de su cita.",
     "copago.no-disponible": "El pago en línea no está disponible en este momento. Intente más tarde o pague en la ventanilla el día de su cita.",
     "copago.ventanilla": "El pago en línea es opcional. Si no paga ahora, pague el copago en la ventanilla de facturación el día de su cita.",
-    "copago.sin-pagar": "Pagar en ventanilla y continuar",
+    "copago.sin-pagar": "Prefiero pagar en ventanilla",
     "copago.pagado": "Copago pagado. Referencia del pago: {referencia}.",
     "copago.no-aplica": "Esta cita no tiene copago.",
     "copago.estado-pagado": "{valor}, pagado. Referencia {referencia}.",
@@ -98,6 +98,7 @@
 
     "resumen.titulo": "Revise su solicitud",
     "resumen.instruccion": "Confirme que todo esté correcto. Al enviar, un facturador revisará sus datos y documentos.",
+    "resumen.instruccion-copago": "Confirme que todo esté correcto. En el paso siguiente podrá pagar el copago o dejarlo para la ventanilla, y enviar la solicitud.",
     "resumen.cambiar": "Cambiar",
     "resumen.cargado": "Cargado",
     "resumen.sin-dato": "Sin dato",

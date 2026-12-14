@@ -1,8 +1,7 @@
 import { Button } from "@heroui/react";
 import { CircleCheck } from "lucide-react";
 import type { ReactNode } from "react";
-import { TIPOS_SOPORTE, type Campo, type Cita, type Pago, type TipoSoporte } from "../../api/tipos";
-import { textoCopago } from "../../componentes/textoCopago";
+import { TIPOS_SOPORTE, type Campo, type TipoSoporte } from "../../api/tipos";
 import type { Texto } from "../../contenido/ContenidoContexto";
 import type { Paso } from "./IndicadorPasos";
 
@@ -10,17 +9,17 @@ interface Props {
   readonly campos: readonly Campo[];
   readonly valores: Readonly<Record<string, string>>;
   readonly cargados: ReadonlySet<TipoSoporte>;
-  readonly cita: Cita;
-  readonly pago: Pago | null;
+  /** Con copago, la revisión no envía: el paciente sigue al paso de pago. */
+  readonly conCopago: boolean;
   readonly texto: Texto;
   readonly onCambiar: (paso: Paso) => void;
 }
 
-/** Última revisión antes de enviar. Cada bloque vuelve al paso donde se diligenció. */
-export function ResumenSolicitud({ campos, valores, cargados, cita, pago, texto, onCambiar }: Props) {
+/** Revisión de los datos y soportes, antes de cualquier cobro. Cada bloque vuelve al paso donde se diligenció. */
+export function ResumenSolicitud({ campos, valores, cargados, conCopago, texto, onCambiar }: Props) {
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-base text-ink-muted">{texto("resumen.instruccion")}</p>
+      <p className="text-base text-ink-muted">{texto(conCopago ? "resumen.instruccion-copago" : "resumen.instruccion")}</p>
       <Bloque titulo={texto("datos.titulo")} paso="datos" texto={texto} onCambiar={onCambiar}>
         {campos.map((campo) => (
           <Fila key={campo.clave} etiqueta={campo.etiqueta} valor={valores[campo.clave]?.trim() || texto("resumen.sin-dato")} />
@@ -31,11 +30,6 @@ export function ResumenSolicitud({ campos, valores, cargados, cita, pago, texto,
           <Fila key={tipo} etiqueta={texto(`soportes.${tipo}`)} valor={cargados.has(tipo) ? texto("resumen.cargado") : texto("soportes.estado.pendiente")} icono={cargados.has(tipo)} />
         ))}
       </Bloque>
-      {cita.copagoPesos !== null && (
-        <Bloque titulo={texto("copago.titulo")} paso="copago" texto={texto} onCambiar={onCambiar}>
-          <Fila etiqueta={texto("cita.copago")} valor={textoCopago(cita, pago, texto)} />
-        </Bloque>
-      )}
     </div>
   );
 }

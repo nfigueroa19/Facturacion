@@ -29,12 +29,13 @@ describe("Flujo del paciente", () => {
     await userEvent.upload(screen.getByLabelText("Orden médica"), pdf());
     await userEvent.click(screen.getByRole("button", { name: "Continuar" }));
 
-    await screen.findByRole("heading", { name: "[copago.titulo]" });
-    await llenarPagador();
-    await userEvent.click(await screen.findByRole("button", { name: "Continuar" }));
     await screen.findByRole("heading", { name: "[resumen.titulo]" });
     expect(screen.getByText("Padre de prueba")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Enviar solicitud" }));
+    await userEvent.click(screen.getByRole("button", { name: "Continuar" }));
+
+    await screen.findByRole("heading", { name: "[copago.titulo]" });
+    await llenarPagador();
+    await userEvent.click(await screen.findByRole("button", { name: "Enviar solicitud" }));
 
     expect(paciente.subirSoporte).toHaveBeenCalledTimes(2);
     expect(paciente.esperarPagoCopago).toHaveBeenCalledWith("token", expect.any(AbortSignal));
@@ -47,11 +48,26 @@ describe("Flujo del paciente", () => {
     await userEvent.type(screen.getByLabelText(/Nombre del padre/), "Padre");
     await userEvent.click(screen.getByRole("button", { name: "Continuar" }));
     await userEvent.click(await screen.findByRole("button", { name: "Continuar" }));
-    await userEvent.click(await screen.findByRole("button", { name: "Pagar en ventanilla" }));
     await screen.findByRole("heading", { name: "[resumen.titulo]" });
-    await userEvent.click(screen.getByRole("button", { name: "Enviar solicitud" }));
+    await userEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Pagar en ventanilla" }));
     expect(paciente.iniciarPagoCopago).not.toHaveBeenCalled();
     expect(paciente.radicar).toHaveBeenCalled();
+  });
+
+  it("al corregir desde la revisión, continuar regresa a la revisión sin repetir los soportes", async () => {
+    const paciente = await ingresarHastaDatos(clientePaciente({ prefactura: () => Promise.resolve({ ...PREFACTURA, soportes: ["AUTORIZACION", "ORDEN_MEDICA"], solicitud: null }) }));
+    await userEvent.type(screen.getByLabelText(/Nombre del padre/), "Padre");
+    await userEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Continuar" }));
+    await screen.findByRole("heading", { name: "[resumen.titulo]" });
+
+    await userEvent.click(screen.getAllByRole("button", { name: /^Cambiar/ })[0] as HTMLElement);
+    await userEvent.type(await screen.findByLabelText(/Nombre del padre/), " Corregido");
+    await userEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    await screen.findByRole("heading", { name: "[resumen.titulo]" });
+    expect(screen.getByText("Padre Corregido")).toBeInTheDocument();
+    expect(paciente.iniciarPagoCopago).not.toHaveBeenCalled();
   });
 
   it("muestra las novedades de una solicitud pendiente y permite corregirla con los datos anteriores", async () => {
