@@ -24,8 +24,8 @@ data class IntentoPago(val factura: CodigoFactura, val cita: CitaId, val copago:
 interface IntentosPago {
     fun guardar(intento: IntentoPago)
 
-    /** El intento más reciente de la cita, o null si nunca se inició un pago. */
-    fun ultimo(cita: CitaId): IntentoPago?
+    /** Todos los intentos de la cita, del más reciente al más antiguo. */
+    fun deCita(cita: CitaId): List<IntentoPago>
 
     /** Intentos creados después de `instante`, para conciliar los pagos que nadie volvió a consultar. */
     fun desde(instante: Instant): List<IntentoPago>

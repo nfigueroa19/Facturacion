@@ -23,8 +23,8 @@ class IntentosPagoPostgres(private val fuente: DataSource) : IntentosPago {
         )
     }
 
-    override fun ultimo(cita: CitaId): IntentoPago? =
-        fuente.consultar("SELECT $COLUMNAS FROM intento_pago WHERE cita = ? ORDER BY fecha DESC LIMIT 1", cita.valor, fila = ::intentoDe).singleOrNull()
+    override fun deCita(cita: CitaId): List<IntentoPago> =
+        fuente.consultar("SELECT $COLUMNAS FROM intento_pago WHERE cita = ? ORDER BY fecha DESC", cita.valor, fila = ::intentoDe)
 
     override fun desde(instante: Instant): List<IntentoPago> =
         fuente.consultar("SELECT $COLUMNAS FROM intento_pago WHERE fecha > ?", instante.utc(), fila = ::intentoDe)

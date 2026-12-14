@@ -68,7 +68,14 @@ fun ComposicionPrefactura.casosPaciente() = with(persistencia) {
 }
 
 /** Único camino que registra un pago de copago: la consulta del intento en la pasarela. */
-fun ComposicionPrefactura.conciliarPago() = ConciliarPagoCopago(persistencia.pagos, persistencia.intentosPago, pasarela, reloj)
+fun ComposicionPrefactura.conciliarPago() = ConciliarPagoCopago(persistencia.pagos, persistencia.intentosPago, pasarela, reloj, VIGENCIA_INTENTO_SIN_INICIAR)
+
+/**
+ * Tiempo que un intento sin iniciar conserva su página de pago. 30 minutos es la vida mínima de una sesión de cobro en
+ * Stripe Checkout; queda por encima de los 21 minutos que se citan para una autorización de PSE. Pendiente de
+ * confirmar con el hospital.
+ */
+private val VIGENCIA_INTENTO_SIN_INICIAR = Duration.ofMinutes(30)
 
 fun ComposicionPrefactura.conciliarPendientes(ventana: Duration) = ConciliarPagosPendientes(persistencia.intentosPago, conciliarPago(), reloj, ventana)
 

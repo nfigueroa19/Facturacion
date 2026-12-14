@@ -14,7 +14,7 @@ class IntentosPagoMemoria : IntentosPago {
         intentos[intento.factura] = intento
     }
 
-    override fun ultimo(cita: CitaId): IntentoPago? = intentos.values.filter { it.cita == cita }.maxByOrNull(IntentoPago::fecha)
+    override fun deCita(cita: CitaId): List<IntentoPago> = intentos.values.filter { it.cita == cita }.sortedByDescending(IntentoPago::fecha)
 
     override fun desde(instante: Instant): List<IntentoPago> = intentos.values.filter { it.fecha.isAfter(instante) }
 }

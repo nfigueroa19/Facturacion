@@ -21,8 +21,8 @@ private fun verificar(intentos: IntentosPago) {
     val reciente = intentoDePrueba("100000000003")
     val ajeno = intentoDePrueba("100000000004", otraCita).copy(fecha = ahora.minus(Duration.ofHours(1)))
     listOf(reciente, antiguo, ajeno).forEach(intentos::guardar)
-    assertEquals(reciente, intentos.ultimo(citaIdDePrueba))
-    assertNull(intentos.ultimo(requireNotNull(CitaId.de("sin-intentos"))))
+    assertEquals(listOf(reciente, antiguo), intentos.deCita(citaIdDePrueba))
+    assertEquals(emptyList(), intentos.deCita(requireNotNull(CitaId.de("sin-intentos"))))
     assertEquals(setOf(reciente, ajeno), intentos.desde(ahora.minus(Duration.ofDays(3))).toSet())
 }
 
@@ -38,7 +38,7 @@ class IntentosPagoTest {
         val intentos = IntentosPagoAppwrite(appwrite.tabla("intentos_pago", FilaIntentoPago.serializer()))
         verificar(intentos)
         intentos.eliminar(citaIdDePrueba)
-        assertNull(intentos.ultimo(citaIdDePrueba))
-        assertEquals(otraCita, intentos.ultimo(otraCita)?.cita)
+        assertEquals(emptyList(), intentos.deCita(citaIdDePrueba))
+        assertEquals(listOf(otraCita), intentos.deCita(otraCita).map { it.cita })
     }
 }

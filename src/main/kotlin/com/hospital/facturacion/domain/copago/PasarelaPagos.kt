@@ -13,7 +13,7 @@ sealed interface InicioPago {
 sealed interface EstadoPago {
     data class Aprobado(val referencia: String) : EstadoPago
 
-    /** Transacción creada que el pagador aún no empezó a pagar: su página de pago sigue sirviendo. */
+    /** Transacción creada que el pagador aún no empezó a pagar: su página de pago sirve mientras el intento esté vigente. */
     data object SinIniciar : EstadoPago
 
     /** El banco aún no da un estado final: no se debe crear otro cobro. */

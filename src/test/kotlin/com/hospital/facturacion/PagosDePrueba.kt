@@ -23,7 +23,10 @@ class PasarelaDePrueba(var estado: EstadoPago = EstadoPago.NoAprobado, var inici
     val cobros = mutableListOf<Pair<CodigoFactura, Pagador>>()
     val consultas = mutableListOf<CodigoFactura>()
 
+    /** Estado de facturas concretas; las demás responden `estado`. */
+    val estadosPorFactura = mutableMapOf<CodigoFactura, EstadoPago>()
+
     override fun iniciar(factura: CodigoFactura, cita: CitaId, copago: Copago, pagador: Pagador): InicioPago = inicio.also { cobros += factura to pagador }
 
-    override fun consultar(intento: IntentoPago): EstadoPago = estado.also { consultas += intento.factura }
+    override fun consultar(intento: IntentoPago): EstadoPago = (estadosPorFactura[intento.factura] ?: estado).also { consultas += intento.factura }
 }

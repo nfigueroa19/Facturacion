@@ -9,6 +9,7 @@ import com.hospital.facturacion.domain.copago.EstadoPago
 import com.hospital.facturacion.domain.copago.PagoCopago
 import com.hospital.facturacion.intentoDePrueba
 import com.hospital.facturacion.relojDePrueba
+import java.time.Duration
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -18,7 +19,7 @@ private class EscenarioConciliacion {
     val pagos = PagosCopagoMemoria()
     val intentos = IntentosPagoMemoria()
     val pasarela = PasarelaDePrueba()
-    val conciliar = ConciliarPagoCopago(pagos, intentos, pasarela, relojDePrueba)
+    val conciliar = ConciliarPagoCopago(pagos, intentos, pasarela, relojDePrueba, Duration.ofMinutes(30))
 }
 
 class ConciliarPagoCopagoTest {
@@ -63,5 +64,50 @@ class ConciliarPagoCopagoEstadosTest {
             assertEquals(situacion, escenario.conciliar.ejecutar(citaIdDePrueba))
         }
         assertNull(escenario.pagos.buscar(citaIdDePrueba))
+    }
+}
+
+private val ahora = relojDePrueba.instant()
+
+private fun EscenarioConciliacion.intento(factura: String, hace: Duration) =
+    intentoDePrueba(factura).copy(fecha = ahora.minus(hace)).also(intentos::guardar)
+
+class ConciliarPagoCopagoVigenciaTest {
+    private val escenario = EscenarioConciliacion()
+
+    @Test
+    fun `un intento sin iniciar caduca a los 30 minutos y deja abrir otro cobro`() {
+        val reciente = escenario.intento("100000000001", Duration.ofMinutes(29))
+        escenario.pasarela.estado = EstadoPago.SinIniciar
+        assertEquals(SituacionPago.PorPagar(reciente), escenario.conciliar.ejecutar(citaIdDePrueba))
+        escenario.intento("100000000002", Duration.ofMinutes(31))
+        escenario.pasarela.estadosPorFactura[reciente.factura] = EstadoPago.NoAprobado
+        assertEquals(SituacionPago.SinPago, escenario.conciliar.ejecutar(citaIdDePrueba))
+        assertNull(escenario.pagos.buscar(citaIdDePrueba))
+    }
+
+    @Test
+    fun `el pago tardio de un intento abandonado se registra aunque haya uno nuevo`() {
+        val viejo = escenario.intento("100000000001", Duration.ofHours(2))
+        escenario.intento("100000000002", Duration.ofMinutes(1))
+        escenario.pasarela.estado = EstadoPago.SinIniciar
+        escenario.pasarela.estadosPorFactura[viejo.factura] = EstadoPago.Aprobado("CUS-TARDE")
+        val pago = PagoCopago("CUS-TARDE", Copago(5000), ahora)
+        assertEquals(SituacionPago.Pagado(pago), escenario.conciliar.ejecutar(citaIdDePrueba))
+    }
+}
+
+class ConciliarPagoCopagoBloqueoTest {
+    private val escenario = EscenarioConciliacion()
+
+    @Test
+    fun `un intento en curso o sin respuesta bloquea un cobro nuevo`() {
+        val viejo = escenario.intento("100000000001", Duration.ofHours(2))
+        escenario.intento("100000000002", Duration.ofMinutes(1))
+        escenario.pasarela.estado = EstadoPago.SinIniciar
+        escenario.pasarela.estadosPorFactura[viejo.factura] = EstadoPago.EnCurso
+        assertEquals(SituacionPago.EnCurso, escenario.conciliar.ejecutar(citaIdDePrueba))
+        escenario.pasarela.estadosPorFactura[viejo.factura] = EstadoPago.NoDisponible
+        assertEquals(SituacionPago.NoDisponible, escenario.conciliar.ejecutar(citaIdDePrueba))
     }
 }

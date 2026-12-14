@@ -18,6 +18,7 @@ import com.hospital.facturacion.repositorioCon
 import com.hospital.facturacion.service.copago.ConciliarPagoCopago
 import com.hospital.facturacion.service.copago.CrearCobroCopago
 import com.hospital.facturacion.solicitudDePrueba
+import java.time.Duration
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -27,7 +28,7 @@ private class EscenarioInicio {
 
     fun iniciar(estado: EstadoPrefactura? = null) = IniciarPagoCopago(
         repositorioCon(*listOfNotNull(estado?.let(::solicitudDePrueba)).toTypedArray()),
-        ConciliarPagoCopago(PagosCopagoMemoria(), intentos, pasarela, relojDePrueba),
+        ConciliarPagoCopago(PagosCopagoMemoria(), intentos, pasarela, relojDePrueba, Duration.ofMinutes(30)),
         CrearCobroCopago(pasarela, intentos, { facturaDePrueba() }, relojDePrueba),
     )
 }
@@ -43,7 +44,7 @@ class IniciarPagoCopagoTest {
     fun `crea el cobro con una factura nueva, guarda el intento y entrega la pagina de pago`() {
         assertEquals(ResultadoInicioPago.Lista("https://pasarela.test/nueva"), iniciar().ejecutar(citaConCopago, pagadorDePrueba))
         assertEquals(listOf(facturaDePrueba() to pagadorDePrueba), pasarela.cobros)
-        assertEquals(IntentoPago(facturaDePrueba(), citaConCopago.id, requireNotNull(citaConCopago.copago), "https://pasarela.test/nueva", relojDePrueba.instant()), intentos.ultimo(citaConCopago.id))
+        assertEquals(IntentoPago(facturaDePrueba(), citaConCopago.id, requireNotNull(citaConCopago.copago), "https://pasarela.test/nueva", relojDePrueba.instant()), intentos.deCita(citaConCopago.id).firstOrNull())
     }
 
     @Test
@@ -77,7 +78,7 @@ class IniciarPagoCopagoReintentosTest {
     fun `sin respuesta de la pasarela no guarda el intento`() {
         pasarela.inicio = InicioPago.NoDisponible
         assertEquals(ResultadoInicioPago.PasarelaNoDisponible, iniciar().ejecutar(citaConCopago, pagadorDePrueba))
-        assertEquals(null, intentos.ultimo(citaConCopago.id))
+        assertEquals(null, intentos.deCita(citaConCopago.id).firstOrNull())
     }
 
     @Test

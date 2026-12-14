@@ -31,14 +31,14 @@ class IntentosPagoAppwrite(private val intentos: TablaAppwrite<FilaIntentoPago>)
         FilaIntentoPago(intento.factura.valor, intento.cita.valor, intento.copago.valorPesos, intento.url, intento.fecha.fechaAppwrite()),
     )
 
-    override fun ultimo(cita: CitaId): IntentoPago? = deCita(cita).map(::intentoDe).maxByOrNull(IntentoPago::fecha)
+    override fun deCita(cita: CitaId): List<IntentoPago> = filasDe(cita).map(::intentoDe).sortedByDescending(IntentoPago::fecha)
 
     override fun desde(instante: Instant): List<IntentoPago> =
         intentos.buscar(ConsultaAppwrite.mayorQue("fecha", instante.fechaAppwrite())).map(::intentoDe)
 
-    override fun eliminar(cita: CitaId) = deCita(cita).forEach { intentos.eliminar(idAppwrite(it.factura)) }
+    override fun eliminar(cita: CitaId) = filasDe(cita).forEach { intentos.eliminar(idAppwrite(it.factura)) }
 
-    private fun deCita(cita: CitaId) = intentos.buscar(ConsultaAppwrite.igual("cita", cita.valor))
+    private fun filasDe(cita: CitaId) = intentos.buscar(ConsultaAppwrite.igual("cita", cita.valor))
 }
 
 private fun intentoDe(fila: FilaIntentoPago) = IntentoPago(

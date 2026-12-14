@@ -23,7 +23,7 @@ class ConciliarPagosPendientesTest {
         val antigua = requireNotNull(CitaId.de("cita-antigua"))
         intentos.guardar(intentoDePrueba("100000000003", reciente).copy(fecha = relojDePrueba.instant().minus(Duration.ofHours(1))))
         intentos.guardar(intentoDePrueba("100000000006", antigua).copy(fecha = relojDePrueba.instant().minus(Duration.ofDays(4))))
-        val conciliar = ConciliarPagoCopago(pagos, intentos, pasarela, relojDePrueba)
+        val conciliar = ConciliarPagoCopago(pagos, intentos, pasarela, relojDePrueba, Duration.ofMinutes(30))
         ConciliarPagosPendientes(intentos, conciliar, relojDePrueba, Duration.ofHours(72)).ejecutar()
         assertNotNull(pagos.buscar(reciente))
         assertNull(pagos.buscar(antigua))
