@@ -20,10 +20,10 @@ class PagadorTest {
     }
 
     @Test
-    fun `el codigo de factura admite solo mayusculas y digitos hasta 18 caracteres`() {
-        assertEquals("HSLV123", CodigoFactura.de("HSLV123")?.valor)
-        assertNull(CodigoFactura.de("hslv123"))
-        assertNull(CodigoFactura.de("H".repeat(19)))
+    fun `el codigo de factura admite solo digitos hasta 18 caracteres`() {
+        assertEquals("123", CodigoFactura.de("123")?.valor)
+        assertNull(CodigoFactura.de("HSLV123"))
+        assertNull(CodigoFactura.de("1".repeat(19)))
         assertNull(CodigoFactura.de(""))
     }
 }

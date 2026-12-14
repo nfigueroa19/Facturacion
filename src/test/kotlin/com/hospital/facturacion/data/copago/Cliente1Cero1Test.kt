@@ -36,19 +36,19 @@ class Cliente1Cero1Test {
     @Test
     fun `envia las credenciales tal como llegaron y consulta con el token Bearer y los parametros del PDF`() = PasarelaHttpDePrueba().use { api ->
         api.responder(LOGIN_1CERO1, token1Cero1("tok-1"))
-        api.responder(CONSULTAR_1CERO1, transaccion1Cero1("HSLVPRUEBA0001", "APROBADA"))
+        api.responder(CONSULTAR_1CERO1, transaccion1Cero1("100000000001", "APROBADA"))
         assertIs<Lectura1Cero1.Datos>(cliente(api).consultar(facturaDePrueba()))
         assertEquals("""{"Username":"usuario-prueba","Password":"clave-prueba"}""", api.recibidas(LOGIN_1CERO1).single().cuerpo)
         val consulta = api.recibidas(CONSULTAR_1CERO1).single()
         assertEquals("Bearer tok-1", consulta.autorizacion)
-        assertEquals("/ApiPayment/api/transaction?CodigoEntidad=891501676&Factura=HSLVPRUEBA0001&IDImpuesto=802", consulta.ruta)
+        assertEquals("/ApiPayment/api/transaction?CodigoEntidad=891501676&Factura=100000000001&IDImpuesto=802", consulta.ruta)
     }
 
     @Test
     fun `reutiliza el token mientras no vence y lo renueva despues de cuatro minutos`() = PasarelaHttpDePrueba().use { api ->
         val reloj = RelojMovil()
         api.responder(LOGIN_1CERO1, token1Cero1("tok-1"), token1Cero1("tok-2"))
-        api.responder(CONSULTAR_1CERO1, transaccion1Cero1("HSLVPRUEBA0001", "PENDIENTE"))
+        api.responder(CONSULTAR_1CERO1, transaccion1Cero1("100000000001", "PENDIENTE"))
         val cliente = cliente(api, reloj)
         repeat(2) { cliente.consultar(facturaDePrueba()) }
         reloj.ahora = reloj.ahora.plus(Duration.ofMinutes(4))
@@ -59,7 +59,7 @@ class Cliente1Cero1Test {
     @Test
     fun `ante un 401 renueva el token y repite una sola vez`() = PasarelaHttpDePrueba().use { api ->
         api.responder(LOGIN_1CERO1, token1Cero1("tok-1"), token1Cero1("tok-2"))
-        api.responder(CONSULTAR_1CERO1, 401 to "", transaccion1Cero1("HSLVPRUEBA0001", "APROBADA"))
+        api.responder(CONSULTAR_1CERO1, 401 to "", transaccion1Cero1("100000000001", "APROBADA"))
         assertIs<Lectura1Cero1.Datos>(cliente(api).consultar(facturaDePrueba()))
         assertEquals(listOf("Bearer tok-1", "Bearer tok-2"), api.recibidas(CONSULTAR_1CERO1).map { it.autorizacion })
     }

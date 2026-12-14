@@ -8,7 +8,7 @@ import java.time.Instant
 @JvmInline
 value class CodigoFactura private constructor(val valor: String) {
     companion object {
-        private val PATRON = Regex("[A-Z0-9]{1,18}")
+        private val PATRON = Regex("[0-9]{1,18}")
 
         fun de(valor: String): CodigoFactura? = valor.takeIf(PATRON::matches)?.let(::CodigoFactura)
     }

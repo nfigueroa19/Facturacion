@@ -17,9 +17,9 @@ private val otraCita = requireNotNull(CitaId.de("otra"))
 /** Mismo contrato para los tres destinos: el último intento por cita y los recientes de todas. */
 private fun verificar(intentos: IntentosPago) {
     val ahora = relojDePrueba.instant()
-    val antiguo = intentoDePrueba("HSLVANTIGUO00001").copy(fecha = ahora.minus(Duration.ofDays(5)))
-    val reciente = intentoDePrueba("HSLVRECIENTE0001")
-    val ajeno = intentoDePrueba("HSLVAJENO0000001", otraCita).copy(fecha = ahora.minus(Duration.ofHours(1)))
+    val antiguo = intentoDePrueba("100000000002").copy(fecha = ahora.minus(Duration.ofDays(5)))
+    val reciente = intentoDePrueba("100000000003")
+    val ajeno = intentoDePrueba("100000000004", otraCita).copy(fecha = ahora.minus(Duration.ofHours(1)))
     listOf(reciente, antiguo, ajeno).forEach(intentos::guardar)
     assertEquals(reciente, intentos.ultimo(citaIdDePrueba))
     assertNull(intentos.ultimo(requireNotNull(CitaId.de("sin-intentos"))))

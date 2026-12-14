@@ -38,7 +38,7 @@ class Pasarela1Cero1Test {
         val transacciones = TransaccionesDePrueba(creacion = json("""{"Código":1,"URL":"https://www.1cero1pay.com/pago/x","Mensaje":"OK"}"""))
         val inicio = pasarela(transacciones).iniciar(facturaDePrueba(), citaIdDePrueba, Copago(5000), pagadorDePrueba)
         assertEquals(InicioPago.Iniciado("https://www.1cero1pay.com/pago/x"), inicio)
-        val esperado = """{"Referencia":"cita-1","Factura":"HSLVPRUEBA0001","Total":5000.00,"CodigoEntidad":"891501676","IDImpuesto":802,""" +
+        val esperado = """{"Referencia":"cita-1","Factura":"100000000001","Total":5000.00,"CodigoEntidad":"891501676","IDImpuesto":802,""" +
             """"FuentePago":1,"TipoImplementacion":1,"Pagador":{"TipoDocumento":1,"Identificacion":"1000000001","Nombre":"Pagador de prueba",""" +
             """"Email":"pagador@example.com","Telefono":"3000000000"}}"""
         assertEquals(esperado, transacciones.creadas.single().toString())
@@ -74,13 +74,13 @@ class Pasarela1Cero1RegistroTest {
 class Pasarela1Cero1ConsultaTest {
     private fun consultar(respuesta: Lectura1Cero1) = pasarela(TransaccionesDePrueba(consulta = respuesta)).consultar(intentoDePrueba())
 
-    private fun transaccion(estado: String, factura: String = "HSLVPRUEBA0001", total: String = "5000.00", cus: String = "CUS-9") =
+    private fun transaccion(estado: String, factura: String = "100000000001", total: String = "5000.00", cus: String = "CUS-9") =
         json("""{"factura":"$factura","total":$total,"estadoTransaccion":"$estado","cus":"$cus"}""")
 
     @Test
     fun `traduce cada estado del PDF sin importar mayusculas en los nombres`() {
         assertEquals(EstadoPago.Aprobado("CUS-9"), consultar(transaccion("APROBADA")))
-        assertEquals(EstadoPago.Aprobado("HSLVPRUEBA0001"), consultar(transaccion("APROBADA", cus = "")))
+        assertEquals(EstadoPago.Aprobado("100000000001"), consultar(transaccion("APROBADA", cus = "")))
         assertEquals(EstadoPago.SinIniciar, consultar(transaccion("COMENZADA")))
         assertEquals(EstadoPago.EnCurso, consultar(transaccion("PENDIENTE")))
         assertEquals(EstadoPago.NoAprobado, consultar(transaccion("FALLIDA")))
@@ -90,7 +90,7 @@ class Pasarela1Cero1ConsultaTest {
 
     @Test
     fun `no da por pagada otra factura ni otro valor y distingue inexistente de caida`() {
-        assertEquals(EstadoPago.NoAprobado, consultar(transaccion("APROBADA", factura = "HSLVOTRA00000001")))
+        assertEquals(EstadoPago.NoAprobado, consultar(transaccion("APROBADA", factura = "100000000008")))
         assertEquals(EstadoPago.NoAprobado, consultar(transaccion("APROBADA", total = "4999.99")))
         assertEquals(EstadoPago.Aprobado("CUS-9"), consultar(transaccion("APROBADA", total = "5000")))
         assertEquals(EstadoPago.NoAprobado, consultar(Lectura1Cero1.NoExiste))

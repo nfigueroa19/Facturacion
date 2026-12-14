@@ -48,9 +48,9 @@ class IniciarPagoCopagoTest {
 
     @Test
     fun `reutiliza la pagina del intento sin empezar y no cobra mientras el banco no resuelve`() {
-        intentos.guardar(intentoDePrueba("HSLVPREVIO000001"))
+        intentos.guardar(intentoDePrueba("100000000007"))
         pasarela.estado = EstadoPago.SinIniciar
-        assertEquals(ResultadoInicioPago.Lista("https://pasarela.test/HSLVPREVIO000001"), iniciar().ejecutar(citaConCopago, pagadorDePrueba))
+        assertEquals(ResultadoInicioPago.Lista("https://pasarela.test/100000000007"), iniciar().ejecutar(citaConCopago, pagadorDePrueba))
         pasarela.estado = EstadoPago.EnCurso
         assertEquals(ImpedimentoPago.EnCurso, iniciar().ejecutar(citaConCopago, pagadorDePrueba))
         pasarela.estado = EstadoPago.Aprobado("CUS-1")
@@ -68,7 +68,7 @@ class IniciarPagoCopagoReintentosTest {
 
     @Test
     fun `tras un intento rechazado crea otro cobro`() {
-        intentos.guardar(intentoDePrueba("HSLVPREVIO000001"))
+        intentos.guardar(intentoDePrueba("100000000007"))
         assertEquals(ResultadoInicioPago.Lista("https://pasarela.test/nueva"), iniciar().ejecutar(citaConCopago, pagadorDePrueba))
         assertEquals(1, pasarela.cobros.size)
     }

@@ -36,7 +36,7 @@ class ConciliarPagoCopagoTest {
 
     @Test
     fun `registra el pago aprobado del ultimo intento y despues no vuelve a consultar`() {
-        intentos.guardar(intentoDePrueba("HSLVANTERIOR0001").copy(fecha = relojDePrueba.instant().minusSeconds(60)))
+        intentos.guardar(intentoDePrueba("100000000005").copy(fecha = relojDePrueba.instant().minusSeconds(60)))
         intentos.guardar(intentoDePrueba())
         pasarela.estado = EstadoPago.Aprobado("CUS-1")
         val pago = PagoCopago("CUS-1", Copago(5000), relojDePrueba.instant())

@@ -4,13 +4,13 @@ import com.hospital.facturacion.domain.copago.CodigoFactura
 import com.hospital.facturacion.domain.copago.GeneradorFactura
 import java.security.SecureRandom
 
-private const val PREFIJO = "HSLV"
-private const val ALFABETO = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+private const val LONGITUD = 18
 
-/** `HSLV` y 14 caracteres aleatorios: 18 en total, el máximo de `Factura`. Sin 0, O, 1 ni I para leerlo por teléfono. */
+/** 18 dígitos, el máximo de `Factura`. El primero nunca es 0 para que no se pierda si 1cero1 lo trata como número. */
 class GeneradorFacturaAleatorio(private val aleatorio: SecureRandom) : GeneradorFactura {
     override fun nuevo(): CodigoFactura {
-        val sufijo = String(CharArray(14) { ALFABETO[aleatorio.nextInt(ALFABETO.length)] })
-        return requireNotNull(CodigoFactura.de(PREFIJO + sufijo))
+        val digitos = CharArray(LONGITUD) { '0' + aleatorio.nextInt(10) }
+        digitos[0] = '1' + aleatorio.nextInt(9)
+        return requireNotNull(CodigoFactura.de(String(digitos)))
     }
 }
