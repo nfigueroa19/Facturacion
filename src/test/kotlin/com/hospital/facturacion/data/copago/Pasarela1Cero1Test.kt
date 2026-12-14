@@ -11,7 +11,9 @@ import com.hospital.facturacion.pagadorDePrueba
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
+import org.slf4j.Logger
 import org.slf4j.LoggerFactory
+import java.lang.reflect.Proxy
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -48,6 +50,24 @@ class Pasarela1Cero1Test {
             assertEquals(InicioPago.NoDisponible, pasarela(TransaccionesDePrueba(creacion = json(it))).iniciar(facturaDePrueba(), citaIdDePrueba, Copago(5000), pagadorDePrueba))
         }
         assertEquals(InicioPago.NoDisponible, pasarela(TransaccionesDePrueba()).iniciar(facturaDePrueba(), citaIdDePrueba, Copago(5000), pagadorDePrueba))
+    }
+}
+
+/** Logger que guarda los argumentos de cada `warn(formato, a, b)`. */
+private fun registroQueGuarda(avisos: MutableList<List<Any?>>) =
+    Proxy.newProxyInstance(Logger::class.java.classLoader, arrayOf(Logger::class.java)) { _, metodo, args ->
+        if (metodo.name == "warn") avisos += args.drop(1)
+        null
+    } as Logger
+
+class Pasarela1Cero1RegistroTest {
+    @Test
+    fun `al rechazar la transaccion registra el codigo y el mensaje de 1cero1 recortado`() {
+        val avisos = mutableListOf<List<Any?>>()
+        val entidad = Entidad1Cero1("https://1cero1.test/api/", "891501676", 802)
+        val transacciones = TransaccionesDePrueba(creacion = json("""{"Código":101,"Mensaje":"${"x".repeat(300)}"}"""))
+        Pasarela1Cero1(entidad, transacciones, registroQueGuarda(avisos)).iniciar(facturaDePrueba(), citaIdDePrueba, Copago(5000), pagadorDePrueba)
+        assertEquals(listOf<List<Any?>>(listOf("101", "x".repeat(200))), avisos)
     }
 }
 

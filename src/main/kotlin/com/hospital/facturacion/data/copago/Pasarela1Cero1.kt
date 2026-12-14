@@ -28,7 +28,7 @@ class Pasarela1Cero1(private val entidad: Entidad1Cero1, private val transaccion
             Lectura1Cero1.NoExiste, Lectura1Cero1.Falla -> return InicioPago.NoDisponible
         }
         val url = datos.campo("url")?.takeIf(::esPaginaSegura)
-        if (url == null) registro.warn("1cero1 no entregó la página de pago, código {}", datos.campo("codigo"))
+        if (url == null) registro.warn("1cero1 no entregó la página de pago, código {}, mensaje {}", datos.campo("codigo"), datos.campo("mensaje")?.take(200))
         return url?.let(InicioPago::Iniciado) ?: InicioPago.NoDisponible
     }
 
