@@ -1,4 +1,4 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { ClienteContenido } from "../contenido/clienteContenido";
@@ -29,17 +29,32 @@ describe("App", () => {
     expect(await screen.findByRole("heading", { name: "Prefactura de prueba" })).toBeInTheDocument();
   });
 
-  it("vuelve a pedir el logo después de reintentar si había fallado", async () => {
+  it("fuera del marco muestra al paciente el encabezado y el pie del sitio del hospital", async () => {
+    montar();
+    expect(await screen.findByRole("navigation", { name: "Menú del sitio del hospital" })).toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "Ruta de navegación" })).toHaveTextContent("Prefactura de prueba");
+    expect(screen.getByRole("contentinfo")).toHaveTextContent("Sede San Camilo");
+  });
+
+  it("en el menú del hospital solo Inicio sale del portal: lleva a la portada copia", async () => {
+    montar();
+    const menu = await screen.findByRole("navigation", { name: "Menú del sitio del hospital" });
+    const enlaces = within(menu).getAllByRole("link");
+    expect(within(menu).getByRole("link", { name: "Inicio" })).toHaveAttribute("href", "/portada/");
+    expect(enlaces.filter((enlace) => enlace.getAttribute("href") !== "/")).toHaveLength(1);
+  });
+
+  it("vuelve a pedir el logo del panel del personal después de reintentar si había fallado", async () => {
     const obtener = vi
       .fn<ClienteContenido["obtenerTextos"]>()
       .mockRejectedValueOnce(new Error("sin conexión"))
       .mockResolvedValueOnce({ ...TEXTOS, "institucion.nombre": "Hospital de prueba" });
-    montar({ contenido: contenido(obtener) });
+    montar({ contenido: contenido(obtener), ruta: "/facturador" });
     const reintentar = await screen.findByRole("button", { name: "Intentar de nuevo" });
     screen.getAllByRole("img").forEach((logo) => fireEvent.error(logo));
     expect(screen.queryAllByRole("img")).toHaveLength(0);
     await userEvent.click(reintentar);
-    expect(await screen.findAllByRole("img", { name: "Hospital de prueba" })).toHaveLength(2);
+    expect(await screen.findByRole("img", { name: "Hospital de prueba" })).toBeInTheDocument();
   });
 
   it("valida los campos vacíos con el mensaje de contenido.json sin llamar al backend", async () => {

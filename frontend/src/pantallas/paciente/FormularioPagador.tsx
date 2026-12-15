@@ -63,22 +63,24 @@ export function FormularioPagador({ valor, texto, enviando, rechazados, onEnviar
           ))}
         </div>
       </RadioGroup>
-      {CAMPOS.map((c) => (
-        <TextField
-          key={c.nombre}
-          name={c.nombre}
-          type={c.tipo ?? "text"}
-          inputMode={c.modo}
-          isRequired
-          autoComplete={c.autoComplete}
-          validate={(v) => (c.valido(v.trim()) ? null : texto(`copago.pagador.campo.${c.nombre}.error`))}
-          className="flex flex-col gap-2"
-        >
-          <Label className="text-base font-medium text-ink">{texto(`copago.pagador.campo.${c.nombre}`)}</Label>
-          <Input maxLength={c.largo} className="min-h-11 text-base" />
-          <FieldError className="text-sm font-medium text-danger-fg" />
-        </TextField>
-      ))}
+      <div className="campos-tramite">
+        {CAMPOS.map((c) => (
+          <TextField
+            key={c.nombre}
+            name={c.nombre}
+            type={c.tipo ?? "text"}
+            inputMode={c.modo}
+            isRequired
+            autoComplete={c.autoComplete}
+            validate={(v) => (c.valido(v.trim()) ? null : texto(`copago.pagador.campo.${c.nombre}.error`))}
+            className="flex flex-col gap-2"
+          >
+            <Label className="text-base font-medium text-ink">{texto(`copago.pagador.campo.${c.nombre}`)}</Label>
+            <Input maxLength={c.largo} className="min-h-11 text-base" />
+            <FieldError className="text-sm font-medium text-danger-fg" />
+          </TextField>
+        ))}
+      </div>
       <Button type="submit" size="lg" isPending={enviando} className="w-full sm:w-auto sm:self-start">
         {conValores(texto("copago.pagador.continuar"), { valor: pesos(valor) })}
       </Button>

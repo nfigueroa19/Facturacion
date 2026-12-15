@@ -90,7 +90,7 @@ export function FlujoRadicacion({ cliente, token, prefactura, texto, onRadicada,
   return (
     <section aria-labelledby="titulo-paso" className="aparicion-estado flex flex-col gap-6">
       <IndicadorPasos pasos={[...pasos, "confirmacion"]} actual={indice} texto={texto} />
-      <h1 id="titulo-paso" ref={titulo} tabIndex={-1} className="text-2xl font-bold text-brand-navy outline-none">
+      <h1 id="titulo-paso" ref={titulo} tabIndex={-1} className="titulo-tramite outline-none">
         {texto(`${paso}.titulo`)}
       </h1>
       {aviso !== null && (

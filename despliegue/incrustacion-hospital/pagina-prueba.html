@@ -1,0 +1,72 @@
+<!doctype html>
+<!--
+  Simulación local de una página de trámite del sitio del hospital (como Solicitud de paz y salvo) con la
+  prefactura en el marco. Copia la estructura que genera SharePoint: el contenedor WebPartWPQ1 con
+  height:1200px y el iframe del "Visor de páginas" con width y height al 100 %. El contenedor imita el
+  "lg:container" del sitio: desde 1024 px de pantalla toma 1024, 1280 o 1536 px y no crece más, así que en
+  un monitor ultrawide el marco mide 1536 px como máximo.
+
+  Abrir con el portal en marcha (npm run dev en frontend/). Otra dirección del portal: ?portal=https://...
+  Sin ajuste de alto, para comparar: ?sin-ajuste
+-->
+<html lang="es-CO">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Ciudadanos - Prefactura de consulta externa (simulación local)</title>
+    <style>
+      body { margin: 0; font-family: "DM Sans", system-ui, sans-serif; color: #444; background: #fff; }
+      .gov { background: #3366cc; color: #fff; text-align: center; font: 700 28px/54px system-ui, sans-serif; }
+      .cabecera { background: #f2f2f2; padding: 16px 24px; display: flex; justify-content: center; }
+      .cabecera img { height: 72px; width: auto; }
+      .zona { padding: 0 24px; margin: 40px 0; min-height: 50vh; }
+      .contenedor { margin: 0 auto; display: flex; flex-direction: column; gap: 24px; }
+      @media (min-width: 1024px) { .contenedor { max-width: 1024px; } }
+      @media (min-width: 1280px) { .contenedor { max-width: 1280px; } }
+      @media (min-width: 1536px) { .contenedor { max-width: 1536px; } }
+      .miga { align-self: flex-start; }
+      .miga { display: inline-flex; gap: 8px; padding: 12px 20px; border: 1px solid #e5e7eb; border-radius: 8px; background: #f2f2f2; font-size: 14px; font-weight: 600; }
+      .miga a { color: inherit; text-decoration: none; }
+      h2 { font-size: 24px; font-weight: 700; margin: 0; text-align: center; }
+      .pie { background: #319637; color: #fff; padding: 32px 24px; margin-top: 40px; }
+      .aviso { background: #fff4d6; color: #6b4500; padding: 8px 24px; font: 14px system-ui, sans-serif; }
+    </style>
+  </head>
+  <body>
+    <div class="aviso">Simulación local de la página del hospital. No es el sitio real.</div>
+    <div class="gov">GOV.CO</div>
+    <header class="cabecera">
+      <img src="../../_Segundo_Cerebro/03_Diseño_UI/assets/logo-hospital-acreditacion.png" alt="Hospital Susana López de Valencia" />
+    </header>
+    <main>
+      <div class="zona">
+        <div class="contenedor">
+          <article class="miga"><a href="#">Hospital Susana Lopez de Valencia</a> › <a href="#">Ciudadanos</a> › <span>Prefactura de consulta externa</span></article>
+          <h2>Prefactura de consulta externa</h2>
+          <div class="ms-webpart-zone ms-fullWidth">
+            <div id="MSOZoneCell_WebPartWPQ1" class="s4-wpcell-plain ms-webpartzone-cell ms-webpart-cell-vertical ms-fullWidth">
+              <div class="ms-webpart-chrome ms-webpart-chrome-vertical ms-webpart-chrome-fullWidth">
+                <div id="WebPartWPQ1" width="100%" class="ms-WPBody noindex" style="height: 1200px">
+                  <iframe title="Visor de páginas" frameborder="0" id="MSOPageViewerWebPart_WebPartWPQ1" width="100%" height="100%"></iframe>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+    <footer class="pie">Pie de página del sitio del hospital</footer>
+
+    <script>
+      var parametros = new URLSearchParams(location.search);
+      var portal = parametros.get("portal") || "http://localhost:5173";
+      document.getElementById("MSOPageViewerWebPart_WebPartWPQ1").src = portal + "/";
+      if (!parametros.has("sin-ajuste")) {
+        var ajuste = document.createElement("script");
+        ajuste.src = "ajuste-alto.js";
+        ajuste.setAttribute("data-origen-portal", new URL(portal).origin);
+        document.body.appendChild(ajuste);
+      }
+    </script>
+  </body>
+</html>

@@ -2,7 +2,7 @@
 
 Dirección visual del frontend (React + Tailwind CSS v4). Fuentes:
 - Manual de marca del hospital: `_Segundo_Cerebro/00_Meta/manual-marca-hospital.pdf`, resumido en `_Segundo_Cerebro/03_Diseño_UI/manual-marca-resumen.md`.
-- Portal institucional `www.hosusana.gov.co` (auditado el 2026-10-22).
+- Portal institucional `www.hosusana.gov.co` (auditado el 2026-10-22) y sus trámites en línea de 1cero1, como "Solicitud de paz y salvo" (revisados el 2026-12-15).
 - Modo Operate de Impeccable (pbakaus/impeccable).
 - Reglas de pantallas de aplicación de taste-skill (leonxlnx/taste-skill).
 - Filtro antislop (`.claude/skills/antislop/`), en modo during.
@@ -45,11 +45,11 @@ El logosímbolo usa siempre sus colores originales. Los tokens derivados de la s
 | `ink-subtle` | `#4A5059` | Metadatos, ayudas | 8,13:1 |
 | `border` | `#D5D9D2` | Divisores de 1 px entre filas y secciones (decorativos) | 1,43:1; no delimita controles |
 | `border-control` | `#7D837A` | Borde de campos, casillas y controles | 3,89:1 sobre `surface`, 3,58:1 sobre `surface-2` (WCAG 1.4.11 pide 3:1) |
-| `action` | `#1E5520` | Botón primario (texto blanco), enlaces, foco | 8,84:1 (blanco sobre `action`) |
-| `action-hover` | `#1A4D1C` | Hover y estado activo del botón primario | 9,90:1 |
+| `action` | `#24732B` | Botón primario (texto blanco), barra de título del trámite, enlaces | 5,89:1 (blanco sobre `action`). AA, no AAA |
+| `action-hover` | `#1E5520` | Hover y estado activo del botón primario | 8,84:1 |
 | `focus-ring` | `#13235B` | Anillo de foco de 2 px con 2 px de separación | 14,80:1 |
 
-`action` es una variante oscurecida de `brand-green-dark`. Hace falta porque el verde institucional con texto blanco da 5,93:1 y no alcanza AAA.
+`action` es el verde de botones y títulos de los trámites del sitio del hospital (`secondColor` del tema). Desde el 2026-12-15 se prioriza la coincidencia con el sitio sobre el objetivo AAA: con texto blanco da 5,89:1, que cumple AA. Antes era `#1E5520`.
 
 ### 2.3 Estados de la solicitud
 
@@ -73,8 +73,8 @@ Los nombres salen de `_Segundo_Cerebro/01_Requerimientos/estados-prefactura.md`.
 ## 3. Tipografía
 
 - El manual define Arial Rounded MT Bold solo para el logo e impresos. Es una fuente comercial sin licencia web y no se usa en la interfaz.
-- La interfaz usa DM Sans, la fuente de cuerpo del portal, con licencia SIL OFL. Es una sola familia para títulos, etiquetas, datos y cuerpo, como pide el modo Operate.
-- Montserrat (la fuente de títulos del portal) no se carga. Una segunda familia en una herramienta de trabajo no aporta y agrega peso.
+- La interfaz usa Montserrat (`@fontsource-variable/montserrat`, licencia SIL OFL), la fuente de los trámites en línea del sitio del hospital. Es una sola familia para títulos, etiquetas, datos y cuerpo.
+- DM Sans (cuerpo de las páginas del sitio) ya no se carga: dentro del marco el portal se ve como los trámites de 1cero1, que usan solo Montserrat.
 - Cifras en tablas: `font-variant-numeric: tabular-nums`.
 
 Escala fija en rem (razón ~1,125-1,2, sin `clamp`):
@@ -92,7 +92,7 @@ Pesos: 400 cuerpo, 500 etiquetas y celdas destacadas, 700 títulos. Líneas de p
 
 ## 4. Espaciado, forma y superficie
 - Base de 4 px. Pasos: 4, 8, 12, 16, 24, 32, 48.
-- Radio único de 6 px para campos, botones, chips y paneles. Las pastillas de estado usan 999 px.
+- Radio de 6 px para campos, chips, paneles, la tarjeta y la barra de título del trámite. Botones en pastilla (999 px), como en los trámites del sitio. Las pastillas de estado también usan 999 px.
 - Superficies planas: separación con borde de 1 px `border` o con cambio de tono a `surface-2`. Sin sombras. La única excepción es la capa flotante (menú desplegable, diálogo): sombra `0 4px 16px rgb(19 35 91 / 0.12)`.
 - Sin degradados, sin glassmorphism, sin brillos.
 
@@ -104,11 +104,13 @@ Pesos: 400 cuerpo, 500 etiquetas y celdas destacadas, 700 títulos. Líneas de p
 - La barra GOV.CO no se muestra en `hosusana.com`. Se agrega solo si el producto se publica bajo `.gov.co` (ver `_Segundo_Cerebro/02_Arquitectura/dictamen-viabilidad-frontend.md`).
 
 ### 5.2 Web del paciente
-- Una columna, máximo 640 px de ancho, móvil primero.
+- Una columna, máximo 640 px de ancho, móvil primero. Excepción dentro del marco del sitio del hospital: la tarjeta ocupa el ancho del marco (hasta 1280 px) y los campos pasan a dos columnas cuando la tarjeta mide 768 px o más (`campos-tramite`), como los trámites de 1cero1.
 - Pasos visibles: Identificación → Datos → Soportes PDF → Copago (solo si aplica) → Confirmación con consecutivo de radicado.
 - Una acción primaria por pantalla.
 - Carga de PDF con estado por archivo: en cola, cargando (barra de progreso), cargado, error con causa (no es PDF, tamaño).
 - La confirmación muestra el consecutivo de radicado en texto grande y seleccionable.
+- Patrón de los trámites en línea del sitio: el contenido va en una tarjeta (`tarjeta-tramite`, borde `#D1D5DB` de 1 px) y el título de cada pantalla en una barra verde `action` con texto blanco centrado (`titulo-tramite`).
+- Destino final: una página del sitio del hospital con el portal en un marco. Dentro del marco el portal no muestra encabezado ni pie propios y avisa su alto a la página anfitriona (`frontend/src/incrustacion.ts`). Fuera del marco (sitio de pruebas) muestra una copia del encabezado, la miga de pan y el pie de www.hosusana.gov.co (`frontend/src/componentes/sitio-hospital/`), para que se vea como la página final. Guía para el hospital: `despliegue/incrustacion-hospital/LEEME.md`.
 
 ### 5.3 Panel del facturador
 - Barra superior `brand-navy` con el logo en negativo sobre área blanca o la versión blanca del manual. Contenido sobre `surface`.
@@ -177,8 +179,8 @@ Referencias de criterio (no son dependencias):
   --color-ink-subtle: #4A5059;
   --color-border: #D5D9D2;
   --color-border-control: #7D837A;
-  --color-action: #1E5520;
-  --color-action-hover: #1A4D1C;
+  --color-action: #24732B;
+  --color-action-hover: #1E5520;
   --color-focus-ring: #13235B;
 
   --color-state-radicado-fg: #1D3F8F;    --color-state-radicado-bg: #E6ECF8;
@@ -189,7 +191,7 @@ Referencias de criterio (no son dependencias):
   --color-state-anulado-fg: #4A4F57;     --color-state-anulado-bg: #EEF0F2;
   --color-danger-fg: #8A1C1C;            --color-danger-bg: #FCE8E8;
 
-  --font-sans: "DM Sans", system-ui, sans-serif;
+  --font-sans: "Montserrat Variable", system-ui, sans-serif;
   --radius-control: 6px;
   --ease-state: cubic-bezier(0, 0, 0.2, 1);
   --duration-state: 200ms;

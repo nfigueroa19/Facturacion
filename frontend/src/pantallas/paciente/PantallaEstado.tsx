@@ -18,7 +18,7 @@ export function PantallaEstado({ prefactura, solicitud, texto, onCorregir, onSal
   const conNovedades = solicitud.estado === "PENDIENTE" && solicitud.novedades.length > 0;
   return (
     <section aria-labelledby="titulo-estado" className="aparicion-estado flex flex-col gap-6">
-      <h1 id="titulo-estado" className="text-2xl font-bold text-brand-navy">
+      <h1 id="titulo-estado" className="titulo-tramite">
         {texto("estado.titulo")}
       </h1>
       <div className="flex flex-col gap-3 rounded-[6px] border border-border bg-surface-secondary p-4">

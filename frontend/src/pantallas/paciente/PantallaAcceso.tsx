@@ -31,7 +31,7 @@ export function PantallaAcceso({ texto, onIngresar, aviso }: Props) {
   const mensaje = error ?? aviso;
   return (
     <section aria-labelledby="titulo-acceso" className="aparicion-estado flex flex-col gap-6">
-      <h1 id="titulo-acceso" className="text-2xl font-bold text-brand-navy">
+      <h1 id="titulo-acceso" className="titulo-tramite">
         {texto("prefactura.titulo")}
       </h1>
       {mensaje !== null && (
@@ -43,13 +43,15 @@ export function PantallaAcceso({ texto, onIngresar, aviso }: Props) {
         </Alert>
       )}
       <Form onSubmit={enviar} className="flex flex-col gap-5">
-        <CampoObligatorio nombre="identificacion" etiqueta={texto("acceso.campo-identificacion")} mensajeVacio={texto("acceso.dato-obligatorio")} />
-        <CampoObligatorio
-          nombre="idAcceso"
-          etiqueta={texto("acceso.campo-id-acceso")}
-          ayuda={texto("acceso.ayuda")}
-          mensajeVacio={texto("acceso.dato-obligatorio")}
-        />
+        <div className="campos-tramite">
+          <CampoObligatorio nombre="identificacion" etiqueta={texto("acceso.campo-identificacion")} mensajeVacio={texto("acceso.dato-obligatorio")} />
+          <CampoObligatorio
+            nombre="idAcceso"
+            etiqueta={texto("acceso.campo-id-acceso")}
+            ayuda={texto("acceso.ayuda")}
+            mensajeVacio={texto("acceso.dato-obligatorio")}
+          />
+        </div>
         <Button type="submit" size="lg" isPending={enviando} className="w-full sm:w-auto sm:self-start">
           {texto("acceso.boton")}
         </Button>

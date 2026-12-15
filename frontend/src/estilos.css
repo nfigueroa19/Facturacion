@@ -1,6 +1,6 @@
 @import "tailwindcss";
 @import "@heroui/styles";
-@import "@fontsource-variable/dm-sans";
+@import "@fontsource-variable/montserrat";
 
 /*
  * Tokens de DESIGN.md (secciones 2 y 10) aplicados al tema de HeroUI.
@@ -17,11 +17,11 @@
   --border: #d5d9d2;
   --separator: #d5d9d2;
 
-  --accent: #1e5520;
+  --accent: #24732b;
   --accent-foreground: #ffffff;
-  --accent-hover: #1a4d1c;
+  --accent-hover: #1e5520;
   --focus: #13235b;
-  --link: #1e5520;
+  --link: #24732b;
 
   --danger: #8a1c1c;
   --danger-foreground: #ffffff;
@@ -58,8 +58,8 @@
   --color-ink-muted: #3d434b;
   --color-ink-subtle: #4a5059;
   --color-border-control: #7d837a;
-  --color-action: #1e5520;
-  --color-action-hover: #1a4d1c;
+  --color-action: #24732b;
+  --color-action-hover: #1e5520;
   --color-focus-ring: #13235b;
 
   --color-state-radicado-fg: #1d3f8f;
@@ -77,7 +77,7 @@
   --color-danger-fg: #8a1c1c;
   --color-danger-bg: #fce8e8;
 
-  --font-sans: "DM Sans Variable", system-ui, sans-serif;
+  --font-sans: "Montserrat Variable", system-ui, sans-serif;
   --ease-state: cubic-bezier(0, 0, 0.2, 1);
   --duration-state: 200ms;
 }
@@ -101,9 +101,49 @@
   );
 }
 
-/* HeroUI redondea los botones como pastilla; DESIGN.md fija 6 px para todo control. */
-.button {
+/*
+ * Patrón de los trámites en línea del sitio del hospital (los que hace 1cero1): contenido en una tarjeta con
+ * borde gris y título en una barra verde redondeada, centrado y en blanco.
+ */
+@utility tarjeta-tramite {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  border: 1px solid #d1d5db;
   border-radius: var(--radius);
+  padding: 1.5rem 0.75rem;
+  container-type: inline-size;
+  @media (width >= 40rem) {
+    padding: 1.5rem;
+  }
+}
+
+/* Dos columnas cuando la tarjeta es ancha, como los trámites de 1cero1. Se mide la tarjeta y no la
+   pantalla: fuera del marco la tarjeta sigue en 640 px aunque el monitor sea ancho. */
+@utility campos-tramite {
+  display: grid;
+  gap: 1.25rem;
+  align-items: start;
+  @container (width >= 48rem) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@utility titulo-tramite {
+  border-radius: var(--radius);
+  background-color: var(--color-action);
+  padding: 0.5rem;
+  text-align: center;
+  font-size: var(--text-xl);
+  line-height: var(--text-xl--line-height);
+  font-weight: 700;
+  color: #ffffff;
+}
+
+/* Botones en pastilla y seminegrita, como los de los trámites del sitio del hospital. */
+.button {
+  border-radius: 9999px;
+  font-weight: 600;
   /* MOTION 1: hover y presión en 150 ms ease-out (HeroUI trae 100 ms de color y 250 ms de escala). */
   transition:
     transform 150ms var(--ease-state),
