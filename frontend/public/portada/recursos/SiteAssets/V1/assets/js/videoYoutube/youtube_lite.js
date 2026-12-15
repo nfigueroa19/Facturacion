@@ -1,4 +1,4 @@
-export class LiteYTEmbed extends HTMLElement {
+﻿export class LiteYTEmbed extends HTMLElement {
 	constructor() {
 		super();
 		this.isIframeLoaded = false;

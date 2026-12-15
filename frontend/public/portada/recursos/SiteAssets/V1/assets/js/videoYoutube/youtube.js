@@ -1,4 +1,4 @@
-// Funcion auxiliar para obtener el playlistId de subidas
+﻿// Funcion auxiliar para obtener el playlistId de subidas
 function fetchYouTubeUploadsPlaylistId(channelId, apiKey, callback) {
   let apiUrl = `https://www.googleapis.com/youtube/v3/channels?part=contentDetails&id=${channelId}&key=${apiKey}`;
   console.log("Solicitando playlistId de subidas desde:", apiUrl);

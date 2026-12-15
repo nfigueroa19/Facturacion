@@ -13,6 +13,7 @@ import { ProveedorContenido } from "../contenido/ContenidoContexto";
 // Datos ficticios. Los textos de prueba son las claves mismas, salvo los que la prueba necesita leer.
 export const TEXTOS: Textos = {
   "prefactura.titulo": "Prefactura de prueba",
+  "digiturno.panel": "Digiturno de prueba",
   "acceso.campo-identificacion": "Identificación de prueba",
   "acceso.campo-id-acceso": "ID de prueba",
   "acceso.dato-obligatorio": "Dato obligatorio de prueba",
@@ -167,7 +168,7 @@ export function montar(opciones: { contenido?: ClienteContenido; clientes?: Part
   };
   return render(
     <ProveedorContenido cliente={opciones.contenido ?? contenido()}>
-      <App clientes={clientes} ruta={opciones.ruta ?? "/"} />
+      <App clientes={clientes} ruta={opciones.ruta ?? "/prefactura"} />
     </ProveedorContenido>,
   );
 }

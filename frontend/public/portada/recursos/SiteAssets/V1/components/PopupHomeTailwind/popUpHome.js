@@ -1,4 +1,4 @@
-//parametros de consulta de la biblioteca PopUp
+﻿//parametros de consulta de la biblioteca PopUp
 
 const nombreBiblioteca = "PopUp";
 //Title,Publicado,RutaImg,Url,NuevaPestana,Tamano,TipoPopUp&$orderby=Orden%20desc

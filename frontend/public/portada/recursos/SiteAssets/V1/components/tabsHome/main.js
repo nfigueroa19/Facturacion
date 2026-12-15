@@ -1,4 +1,4 @@
-document.addEventListener("DOMContentLoaded", () => {
+﻿document.addEventListener("DOMContentLoaded", () => {
   const TAB_TITLE_LIST = document.querySelectorAll("#tab-title-list > li > button");
   const TAB_TITLE_LI = document.querySelectorAll("#tab-title-list > li");
   const TAB_CONTENT_LIST = document.querySelectorAll(".tab-content-list > li");

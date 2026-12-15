@@ -11,14 +11,14 @@ Crear la página en la sección Ciudadanos, por ejemplo "Prefactura de consulta 
 
 ### 2. Agregar el "Visor de páginas"
 Igual que en "Solicitud de paz y salvo":
-- Vínculo: `https://DIRECCION-DEL-PORTAL/`. La dirección definitiva se confirma cuando se defina dónde se aloja el portal.
+- Vínculo: `https://DIRECCION-DEL-PORTAL/prefactura`. La dirección definitiva se confirma cuando se defina dónde se aloja el portal.
 - Alto: 1200 píxeles, como los demás trámites. Con el paso 3, ese alto se ajusta solo.
 - Ancho: ajustar a la zona (100 %).
 
 Si en lugar del "Visor de páginas" se usa un `<iframe>` escrito a mano:
 
 ```html
-<iframe title="Prefactura de consulta externa" src="https://DIRECCION-DEL-PORTAL/" width="100%" height="1200" frameborder="0"></iframe>
+<iframe title="Prefactura de consulta externa" src="https://DIRECCION-DEL-PORTAL/prefactura" width="100%" height="1200" frameborder="0"></iframe>
 ```
 
 No agregar el atributo `sandbox`. Si se agrega, debe incluir `allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox`: el pago del copago abre en otra pestaña.

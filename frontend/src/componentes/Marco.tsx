@@ -2,20 +2,30 @@ import { ChevronRight, House } from "lucide-react";
 import type { ReactNode } from "react";
 import { textoDe, useContenido } from "../contenido/ContenidoContexto";
 import { estaIncrustado } from "../incrustacion";
-import { LogoInstitucional } from "./LogoInstitucional";
 import { MIGA } from "./sitio-hospital/datosSitio";
 import { EncabezadoSitio } from "./sitio-hospital/EncabezadoSitio";
 import { PieSitio } from "./sitio-hospital/PieSitio";
 
-const NOMBRE_RESPALDO = "Hospital Susana López de Valencia";
-
 export type Superficie = "paciente" | "facturador" | "callcenter" | "digiturno";
 
-/** Paciente: el trámite con el aspecto del sitio del hospital (DESIGN.md 5.2). Personal: barra azul y ancho de herramienta (5.3). */
-export function Marco({ superficie, children }: { superficie: Superficie; children: ReactNode }) {
-  if (superficie !== "paciente") return <MarcoPersonal superficie={superficie}>{children}</MarcoPersonal>;
-  if (estaIncrustado()) return <MarcoIncrustado>{children}</MarcoIncrustado>;
-  return <MarcoSitioHospital>{children}</MarcoSitioHospital>;
+interface Props {
+  readonly superficie: Superficie;
+  readonly ruta: string;
+  readonly navegar: (ruta: string) => void;
+  readonly children: ReactNode;
+}
+
+/**
+ * Todos los módulos llevan el aspecto del sitio del hospital (DESIGN.md 5.2). Solo la prefactura puede ir incrustada
+ * en la página del hospital, y entonces muestra únicamente el trámite.
+ */
+export function Marco({ superficie, ruta, navegar, children }: Props) {
+  if (superficie === "paciente" && estaIncrustado()) return <MarcoIncrustado>{children}</MarcoIncrustado>;
+  return (
+    <MarcoSitioHospital superficie={superficie} ruta={ruta} navegar={navegar}>
+      {children}
+    </MarcoSitioHospital>
+  );
 }
 
 /** Tarjeta del trámite con el ancho del formulario de 1cero1: hasta 1280 px en el contenedor de 1536 px del sitio. */
@@ -43,12 +53,13 @@ function MarcoIncrustado({ children }: { children: ReactNode }) {
  * Fuera del marco (sitio de pruebas) el portal pone una copia del encabezado, la miga de pan y el pie del sitio del
  * hospital, para mostrar cómo quedará la página final. Copia de www.hosusana.gov.co revisada el 2026-12-15.
  */
-function MarcoSitioHospital({ children }: { children: ReactNode }) {
+function MarcoSitioHospital({ superficie, ruta, navegar, children }: Props) {
   const { estado } = useContenido();
-  const titulo = estado.tipo === "listo" ? textoDe(estado.textos, "prefactura.titulo") : null;
+  const clave = superficie === "paciente" ? "prefactura.titulo" : `${superficie}.panel`;
+  const titulo = estado.tipo === "listo" ? textoDe(estado.textos, clave) : null;
   return (
     <div className="flex min-h-dvh flex-col bg-white">
-      <EncabezadoSitio />
+      <EncabezadoSitio ruta={ruta} navegar={navegar} />
       <main className="my-10 min-h-[50vh] w-full flex-1 px-6">
         <div className="mx-auto flex flex-col gap-6 lg:container">
           <nav aria-label="Ruta de navegación" className="flex flex-wrap items-center gap-x-2 gap-y-1 self-start rounded-lg border border-gray-200 bg-[#f2f2f2] px-5 py-3 text-sm font-semibold text-[#444]">
@@ -69,31 +80,6 @@ function MarcoSitioHospital({ children }: { children: ReactNode }) {
         </div>
       </main>
       <PieSitio />
-    </div>
-  );
-}
-
-function MarcoPersonal({ superficie, children }: { superficie: Superficie; children: ReactNode }) {
-  const { estado } = useContenido();
-  const nombre = estado.tipo === "listo" ? textoDe(estado.textos, "institucion.nombre") : NOMBRE_RESPALDO;
-  return (
-    <div className="flex min-h-dvh flex-col">
-      <header className="bg-brand-navy text-white">
-        <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-4 px-4 py-3 sm:py-4">
-          {/* La clave por estado vuelve a pedir el logo tras un reintento, si antes había fallado. */}
-          <LogoInstitucional
-            key={estado.tipo}
-            clave="logo-pie-pagina"
-            alternativo={nombre}
-            className="h-auto w-28 sm:w-40"
-          />
-          {estado.tipo === "listo" && (
-            <span className="text-sm font-medium">{textoDe(estado.textos, `${superficie}.panel`)}</span>
-          )}
-        </div>
-        <div className="franja-identidad" />
-      </header>
-      <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6">{children}</main>
     </div>
   );
 }

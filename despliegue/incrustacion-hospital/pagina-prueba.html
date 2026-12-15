@@ -60,7 +60,7 @@
     <script>
       var parametros = new URLSearchParams(location.search);
       var portal = parametros.get("portal") || "http://localhost:5173";
-      document.getElementById("MSOPageViewerWebPart_WebPartWPQ1").src = portal + "/";
+      document.getElementById("MSOPageViewerWebPart_WebPartWPQ1").src = portal + "/prefactura";
       if (!parametros.has("sin-ajuste")) {
         var ajuste = document.createElement("script");
         ajuste.src = "ajuste-alto.js";

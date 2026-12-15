@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { ClienteContenido } from "../contenido/clienteContenido";
@@ -31,30 +31,44 @@ describe("App", () => {
 
   it("fuera del marco muestra al paciente el encabezado y el pie del sitio del hospital", async () => {
     montar();
-    expect(await screen.findByRole("navigation", { name: "Menú del sitio del hospital" })).toBeInTheDocument();
+    expect(await screen.findByRole("navigation", { name: "Menú del portal" })).toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: "Ruta de navegación" })).toHaveTextContent("Prefactura de prueba");
     expect(screen.getByRole("contentinfo")).toHaveTextContent("Sede San Camilo");
   });
 
-  it("en el menú del hospital solo Inicio sale del portal: lleva a la portada copia", async () => {
-    montar();
-    const menu = await screen.findByRole("navigation", { name: "Menú del sitio del hospital" });
-    const enlaces = within(menu).getAllByRole("link");
-    expect(within(menu).getByRole("link", { name: "Inicio" })).toHaveAttribute("href", "/portada/");
-    expect(enlaces.filter((enlace) => enlace.getAttribute("href") !== "/")).toHaveLength(1);
+  it("la raíz es la portada del hospital en un iframe aislado, sin pedir los textos del trámite", () => {
+    montar({ ruta: "/" });
+    const portada = screen.getByTitle("Portada del Hospital Susana López de Valencia");
+    expect(portada).toHaveAttribute("src", "/portada/copia");
+    expect(portada.getAttribute("sandbox")).not.toContain("allow-same-origin");
   });
 
-  it("vuelve a pedir el logo del panel del personal después de reintentar si había fallado", async () => {
-    const obtener = vi
-      .fn<ClienteContenido["obtenerTextos"]>()
-      .mockRejectedValueOnce(new Error("sin conexión"))
-      .mockResolvedValueOnce({ ...TEXTOS, "institucion.nombre": "Hospital de prueba" });
-    montar({ contenido: contenido(obtener), ruta: "/facturador" });
-    const reintentar = await screen.findByRole("button", { name: "Intentar de nuevo" });
-    screen.getAllByRole("img").forEach((logo) => fireEvent.error(logo));
-    expect(screen.queryAllByRole("img")).toHaveLength(0);
-    await userEvent.click(reintentar);
-    expect(await screen.findByRole("img", { name: "Hospital de prueba" })).toBeInTheDocument();
+  it("una ruta desconocida también muestra la portada", () => {
+    montar({ ruta: "/no-existe" });
+    expect(screen.getByTitle("Portada del Hospital Susana López de Valencia")).toBeInTheDocument();
+  });
+
+  it("el menú lleva a cada módulo y marca el actual", async () => {
+    montar({ ruta: "/callcenter" });
+    const menu = await screen.findByRole("navigation", { name: "Menú del portal" });
+    const rutas = Object.fromEntries(within(menu).getAllByRole("link").map((enlace) => [enlace.textContent, enlace.getAttribute("href")]));
+    expect(rutas).toEqual({ Inicio: "/", Prefactura: "/prefactura", "Call center": "/callcenter", Facturador: "/facturador", Digiturno: "/digiturno" });
+    expect(within(menu).getByRole("link", { name: "Call center" })).toHaveAttribute("aria-current", "page");
+  });
+
+  it("cada módulo del personal lleva el encabezado del hospital y su nombre en la ruta de navegación", async () => {
+    montar({ ruta: "/digiturno" });
+    expect(await screen.findByRole("navigation", { name: "Menú del portal" })).toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "Ruta de navegación" })).toHaveTextContent("Digiturno de prueba");
+  });
+
+  it("navegar desde el menú no recarga la página y vuelve a la portada con Inicio", async () => {
+    montar({ ruta: "/prefactura" });
+    const menu = await screen.findByRole("navigation", { name: "Menú del portal" });
+    await userEvent.click(within(menu).getByRole("link", { name: "Facturador" }));
+    expect(window.location.pathname).toBe("/facturador");
+    await userEvent.click(within(await screen.findByRole("navigation", { name: "Menú del portal" })).getByRole("link", { name: "Inicio" }));
+    expect(screen.getByTitle("Portada del Hospital Susana López de Valencia")).toBeInTheDocument();
   });
 
   it("valida los campos vacíos con el mensaje de contenido.json sin llamar al backend", async () => {

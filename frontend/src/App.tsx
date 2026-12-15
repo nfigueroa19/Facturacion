@@ -10,6 +10,7 @@ import { ErrorContenido } from "./componentes/ErrorContenido";
 import { Marco, type Superficie } from "./componentes/Marco";
 import { AppPaciente } from "./pantallas/paciente/AppPaciente";
 import { AppPersonal } from "./pantallas/personal/AppPersonal";
+import { Portada } from "./pantallas/portada/Portada";
 import { useCarga } from "./useCarga";
 
 export interface Clientes {
@@ -19,11 +20,16 @@ export interface Clientes {
   readonly pruebas: ClientePruebas;
 }
 
-const RUTAS_PERSONAL = { "/facturador": "facturador", "/callcenter": "callcenter", "/digiturno": "digiturno" } as const;
+const RUTAS = {
+  "/prefactura": "paciente",
+  "/facturador": "facturador",
+  "/callcenter": "callcenter",
+  "/digiturno": "digiturno",
+} as const;
 
-/** Cada actor del personal tiene su ruta; cualquier otra es la web del paciente. */
-export const superficieDe = (ruta: string): Superficie =>
-  Object.entries(RUTAS_PERSONAL).find(([prefijo]) => ruta.startsWith(prefijo))?.[1] ?? "paciente";
+/** Cada módulo tiene su ruta. La raíz y cualquier otra ruta no es un módulo: muestra la portada. */
+export const superficieDe = (ruta: string): Superficie | null =>
+  Object.entries(RUTAS).find(([prefijo]) => ruta === prefijo || ruta.startsWith(`${prefijo}/`))?.[1] ?? null;
 
 interface PropsPantalla {
   readonly clientes: Clientes;
@@ -57,7 +63,7 @@ function PantallaSegunContenido({ clientes, superficie, navegar }: PropsPantalla
 }
 
 /**
- * Entre las rutas del personal se navega sin recargar la página: la sesión vive solo en memoria y una recarga
+ * Entre los módulos se navega sin recargar la página: la sesión vive solo en memoria y una recarga
  * obligaría a ingresar de nuevo.
  */
 export function App({ clientes, ruta }: { clientes: Clientes; ruta: string }) {
@@ -74,8 +80,9 @@ export function App({ clientes, ruta }: { clientes: Clientes; ruta: string }) {
   }, []);
 
   const superficie = superficieDe(rutaActual);
+  if (superficie === null) return <Portada />;
   return (
-    <Marco superficie={superficie}>
+    <Marco superficie={superficie} ruta={rutaActual} navegar={navegar}>
       <PantallaSegunContenido clientes={clientes} superficie={superficie} navegar={navegar} />
     </Marco>
   );

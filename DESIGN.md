@@ -110,10 +110,10 @@ Pesos: 400 cuerpo, 500 etiquetas y celdas destacadas, 700 títulos. Líneas de p
 - Carga de PDF con estado por archivo: en cola, cargando (barra de progreso), cargado, error con causa (no es PDF, tamaño).
 - La confirmación muestra el consecutivo de radicado en texto grande y seleccionable.
 - Patrón de los trámites en línea del sitio: el contenido va en una tarjeta (`tarjeta-tramite`, borde `#D1D5DB` de 1 px) y el título de cada pantalla en una barra verde `action` con texto blanco centrado (`titulo-tramite`).
-- Destino final: una página del sitio del hospital con el portal en un marco. Dentro del marco el portal no muestra encabezado ni pie propios y avisa su alto a la página anfitriona (`frontend/src/incrustacion.ts`). Fuera del marco (sitio de pruebas) muestra una copia del encabezado, la miga de pan y el pie de www.hosusana.gov.co (`frontend/src/componentes/sitio-hospital/`), para que se vea como la página final. Guía para el hospital: `despliegue/incrustacion-hospital/LEEME.md`.
+- Destino final: una página del sitio del hospital con el portal en un marco. Dentro del marco el portal no muestra encabezado ni pie propios y avisa su alto a la página anfitriona (`frontend/src/incrustacion.ts`). Fuera del marco (sitio de pruebas) muestra una copia del encabezado, la miga de pan y el pie de www.hosusana.gov.co (`frontend/src/componentes/sitio-hospital/`), para que se vea como la página final. La raíz `/` es una copia de la portada del hospital; la prefactura vive en `/prefactura`, y el facturador, el call center y el digiturno en `/facturador`, `/callcenter` y `/digiturno`, todos con el mismo encabezado y pie del hospital y un menú propio (Inicio, Prefactura, Call center, Facturador, Digiturno). Guía para el hospital: `despliegue/incrustacion-hospital/LEEME.md`.
 
 ### 5.3 Panel del facturador
-- Barra superior `brand-navy` con el logo en negativo sobre área blanca o la versión blanca del manual. Contenido sobre `surface`.
+- Encabezado, miga de pan y pie del sitio del hospital, igual que la prefactura (ya no hay barra `brand-navy`). Contenido sobre `surface`.
 - Lista de solicitudes en tabla: filas de 40 px, encabezado sin banda de color, números alineados a la derecha, sin filas cebra, estado en pastilla.
 - Filtros sobre la tabla: estado, fecha de cita, texto (identificación o radicado).
 - Detalle en panel lateral derecho: datos del paciente, soportes PDF visibles en línea, checklist de validación, registro de novedades, acciones Aprobar o Registrar novedad.
