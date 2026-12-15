@@ -98,6 +98,15 @@ function diferirVideo(documento) {
   );
 }
 
+// corev15.css de SharePoint deja body con overflow hidden y confía en que un script de SharePoint (que no se copia)
+// fije el alto del contenedor s4-workspace. Sin él la página no tendría scroll.
+function restaurarScroll(documento) {
+  documento.head.insertAdjacentHTML(
+    "beforeend",
+    "<style>html,body{height:auto!important;overflow-y:auto!important}#s4-workspace{height:auto!important;overflow:visible!important}</style>",
+  );
+}
+
 function cargarImagenesDespues(documento) {
   [...documento.querySelectorAll("img")].slice(IMAGENES_INMEDIATAS).forEach((img) => {
     img.setAttribute("loading", "lazy");
@@ -124,6 +133,7 @@ await localizarCssYScripts(documento, almacen);
 reemplazarMenu(documento);
 diferirVideo(documento);
 cargarImagenesDespues(documento);
+restaurarScroll(documento);
 documento.head.insertAdjacentHTML("afterbegin", '<base target="_top"><meta name="robots" content="noindex, nofollow">');
 documento.querySelectorAll("form").forEach((f) => {
   f.removeAttribute("action");
