@@ -35,58 +35,7 @@ export function DatosPrueba({ catalogo, texto, pestanaInicial }: Props) {
                 <p className="text-sm text-ink-muted">{texto("pruebas.ayuda")}</p>
               </Modal.Header>
               <Modal.Body>
-                <Tabs variant="secondary" defaultSelectedKey={pestanaInicial}>
-                  <Tabs.ListContainer>
-                    <Tabs.List aria-label={texto("pruebas.pestanas")}>
-                      {(["pacientes", "personal", "callcenter"] as const).map((pestana) => (
-                        <Tabs.Tab key={pestana} id={pestana}>
-                          {texto(`pruebas.pestana.${pestana}`)}
-                          <Tabs.Indicator />
-                        </Tabs.Tab>
-                      ))}
-                    </Tabs.List>
-                  </Tabs.ListContainer>
-                  <Tabs.Panel id="pacientes">
-                    <Lista vacia={catalogo.pacientes.length === 0} texto={texto}>
-                      {catalogo.pacientes.map((paciente) => (
-                        <Caso key={paciente.identificacion} titulo={paciente.escenario} pasos={paciente.pasos}>
-                          <Dato etiqueta={texto("pruebas.identificacion")} valor={paciente.identificacion} />
-                          <Dato etiqueta={texto("pruebas.codigo")} valor={paciente.codigoAcceso} />
-                          <Dato etiqueta={texto("pruebas.cita")} valor={diaDeCita(paciente.diasDesdeHoy, texto)} />
-                          <Dato etiqueta={texto("pruebas.estado-inicial")} valor={texto(`pruebas.etapa.${paciente.etapa}`)} />
-                        </Caso>
-                      ))}
-                    </Lista>
-                  </Tabs.Panel>
-                  <Tabs.Panel id="personal">
-                    <Lista vacia={catalogo.personal.length === 0} texto={texto}>
-                      {catalogo.personal.map((usuario) => (
-                        <Caso key={usuario.usuario} titulo={usuario.nombre} pasos={[usuario.uso]}>
-                          <Dato etiqueta={texto("pruebas.usuario")} valor={usuario.usuario} />
-                          <Dato etiqueta={texto("pruebas.clave")} valor={usuario.clave} />
-                          <Dato
-                            etiqueta={texto("pruebas.modulo")}
-                            valor={
-                              <a href={usuario.modulo} className="inline-flex min-h-11 items-center text-action underline underline-offset-2 hover:text-action-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring">
-                                {usuario.modulo}
-                              </a>
-                            }
-                          />
-                        </Caso>
-                      ))}
-                    </Lista>
-                  </Tabs.Panel>
-                  <Tabs.Panel id="callcenter">
-                    <Lista vacia={catalogo.callcenter.length === 0} texto={texto}>
-                      {catalogo.callcenter.map((paciente) => (
-                        <Caso key={paciente.identificacion} titulo={paciente.identificacion} pasos={paciente.pasos}>
-                          <Dato etiqueta={texto("pruebas.identificacion")} valor={paciente.identificacion} />
-                          <Dato etiqueta={texto("pruebas.celular")} valor={paciente.celular} />
-                        </Caso>
-                      ))}
-                    </Lista>
-                  </Tabs.Panel>
-                </Tabs>
+                <PestanasPruebas catalogo={catalogo} texto={texto} pestanaInicial={pestanaInicial} />
               </Modal.Body>
               <Modal.Footer>
                 <Button slot="close" variant="outline">
@@ -98,6 +47,87 @@ export function DatosPrueba({ catalogo, texto, pestanaInicial }: Props) {
         </Modal.Backdrop>
       </Modal>
     </section>
+  );
+}
+
+function PestanasPruebas({ catalogo, texto, pestanaInicial }: Props) {
+  return (
+    <Tabs variant="secondary" defaultSelectedKey={pestanaInicial}>
+      <ListaPestanas texto={texto} />
+      <Tabs.Panel id="pacientes">
+        <CasosPacientes pacientes={catalogo.pacientes} texto={texto} />
+      </Tabs.Panel>
+      <Tabs.Panel id="personal">
+        <CasosPersonal personal={catalogo.personal} texto={texto} />
+      </Tabs.Panel>
+      <Tabs.Panel id="callcenter">
+        <CasosCallcenter callcenter={catalogo.callcenter} texto={texto} />
+      </Tabs.Panel>
+    </Tabs>
+  );
+}
+
+function ListaPestanas({ texto }: { texto: Texto }) {
+  return (
+    <Tabs.ListContainer>
+      <Tabs.List aria-label={texto("pruebas.pestanas")}>
+        {(["pacientes", "personal", "callcenter"] as const).map((pestana) => (
+          <Tabs.Tab key={pestana} id={pestana}>
+            {texto(`pruebas.pestana.${pestana}`)}
+            <Tabs.Indicator />
+          </Tabs.Tab>
+        ))}
+      </Tabs.List>
+    </Tabs.ListContainer>
+  );
+}
+
+function CasosPacientes({ pacientes, texto }: { pacientes: CatalogoPruebas["pacientes"]; texto: Texto }) {
+  return (
+    <Lista vacia={pacientes.length === 0} texto={texto}>
+      {pacientes.map((paciente) => (
+        <Caso key={paciente.identificacion} titulo={paciente.escenario} pasos={paciente.pasos}>
+          <Dato etiqueta={texto("pruebas.identificacion")} valor={paciente.identificacion} />
+          <Dato etiqueta={texto("pruebas.codigo")} valor={paciente.codigoAcceso} />
+          <Dato etiqueta={texto("pruebas.cita")} valor={diaDeCita(paciente.diasDesdeHoy, texto)} />
+          <Dato etiqueta={texto("pruebas.estado-inicial")} valor={texto(`pruebas.etapa.${paciente.etapa}`)} />
+        </Caso>
+      ))}
+    </Lista>
+  );
+}
+
+function CasosPersonal({ personal, texto }: { personal: CatalogoPruebas["personal"]; texto: Texto }) {
+  return (
+    <Lista vacia={personal.length === 0} texto={texto}>
+      {personal.map((usuario) => (
+        <Caso key={usuario.usuario} titulo={usuario.nombre} pasos={[usuario.uso]}>
+          <Dato etiqueta={texto("pruebas.usuario")} valor={usuario.usuario} />
+          <Dato etiqueta={texto("pruebas.clave")} valor={usuario.clave} />
+          <Dato
+            etiqueta={texto("pruebas.modulo")}
+            valor={
+              <a href={usuario.modulo} className="inline-flex min-h-11 items-center text-action underline underline-offset-2 hover:text-action-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring">
+                {usuario.modulo}
+              </a>
+            }
+          />
+        </Caso>
+      ))}
+    </Lista>
+  );
+}
+
+function CasosCallcenter({ callcenter, texto }: { callcenter: CatalogoPruebas["callcenter"]; texto: Texto }) {
+  return (
+    <Lista vacia={callcenter.length === 0} texto={texto}>
+      {callcenter.map((paciente) => (
+        <Caso key={paciente.identificacion} titulo={paciente.identificacion} pasos={paciente.pasos}>
+          <Dato etiqueta={texto("pruebas.identificacion")} valor={paciente.identificacion} />
+          <Dato etiqueta={texto("pruebas.celular")} valor={paciente.celular} />
+        </Caso>
+      ))}
+    </Lista>
   );
 }
 

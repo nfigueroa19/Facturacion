@@ -27,55 +27,87 @@ export function FormularioCita({ texto, errores, enviando, onProgramar }: Props)
 
   const enviar = (evento: FormEvent<HTMLFormElement>) => {
     evento.preventDefault();
-    const datos = new FormData(evento.currentTarget);
-    const valor = (campo: string) => String(datos.get(campo) ?? "");
-    onProgramar({
-      identificacion: valor("identificacion"),
-      celular: valor("celular"),
-      fecha: valor("fecha"),
-      medico: valor("medico"),
-      especialidad: valor("especialidad"),
-      regimen,
-      copagoPesos: conCopago ? Number(valor("copago")) : null,
-    });
+    onProgramar(citaDelFormulario(new FormData(evento.currentTarget), regimen, conCopago));
   };
 
   return (
     <Form onSubmit={enviar} className="flex flex-col gap-4" validationBehavior="aria">
       <div className="grid gap-4 sm:grid-cols-2">
         {CAMPOS.map((campo) => (
-          <TextField
-            key={campo.nombre}
-            name={campo.nombre}
-            type={campo.tipo}
-            inputMode={campo.modo}
-            defaultValue={campo.nombre === "fecha" ? hoy() : undefined}
-            isRequired
-            isInvalid={errores.includes(campo.error)}
-            className="flex flex-col gap-1.5"
-          >
-            <Label className="text-sm font-medium text-ink">{texto(`callcenter.campo.${campo.nombre}`)}</Label>
-            <Input className="min-h-10 text-base" />
-            <FieldError className="text-sm font-medium text-danger-fg">{texto(`callcenter.error.${campo.error}`)}</FieldError>
-          </TextField>
+          <CampoCita key={campo.nombre} campo={campo} invalido={errores.includes(campo.error)} texto={texto} />
         ))}
       </div>
-      <RadioGroup value={regimen} onChange={(valor) => setRegimen(valor as Regimen)} orientation="horizontal" className="flex flex-col gap-2">
-        <Label className="text-sm font-medium text-ink">{texto("cita.regimen")}</Label>
-        <div className="flex flex-wrap gap-4">
-          {(["CONTRIBUTIVO", "SUBSIDIADO"] as const).map((opcion) => (
-            <Radio key={opcion} value={opcion}>
-              <Radio.Content className="text-sm text-ink">
-                <Radio.Control>
-                  <Radio.Indicator />
-                </Radio.Control>
-                <Label>{texto(`regimen.${opcion}`)}</Label>
-              </Radio.Content>
-            </Radio>
-          ))}
-        </div>
-      </RadioGroup>
-      <Checkbox isSelected={conCopago} onChange={setConCopago}>
+      <SelectorRegimen regimen={regimen} texto={texto} onCambio={setRegimen} />
+      <Copago activo={conCopago} invalido={errores.includes("COPAGO")} texto={texto} onActivar={setConCopago} />
+      <Button type="submit" isPending={enviando} className="self-start">
+        {texto("callcenter.programar")}
+      </Button>
+    </Form>
+  );
+}
+
+function citaDelFormulario(datos: FormData, regimen: Regimen, conCopago: boolean): NuevaCita {
+  const valor = (campo: string) => String(datos.get(campo) ?? "");
+  return {
+    identificacion: valor("identificacion"),
+    celular: valor("celular"),
+    fecha: valor("fecha"),
+    medico: valor("medico"),
+    especialidad: valor("especialidad"),
+    regimen,
+    copagoPesos: conCopago ? Number(valor("copago")) : null,
+  };
+}
+
+function CampoCita({ campo, invalido, texto }: { campo: (typeof CAMPOS)[number]; invalido: boolean; texto: Texto }) {
+  return (
+    <TextField
+      name={campo.nombre}
+      type={campo.tipo}
+      inputMode={campo.modo}
+      defaultValue={campo.nombre === "fecha" ? hoy() : undefined}
+      isRequired
+      isInvalid={invalido}
+      className="flex flex-col gap-1.5"
+    >
+      <Label className="text-sm font-medium text-ink">{texto(`callcenter.campo.${campo.nombre}`)}</Label>
+      <Input className="min-h-10 text-base" />
+      <FieldError className="text-sm font-medium text-danger-fg">{texto(`callcenter.error.${campo.error}`)}</FieldError>
+    </TextField>
+  );
+}
+
+function SelectorRegimen({ regimen, texto, onCambio }: { regimen: Regimen; texto: Texto; onCambio: (regimen: Regimen) => void }) {
+  return (
+    <RadioGroup value={regimen} onChange={(valor) => onCambio(valor as Regimen)} orientation="horizontal" className="flex flex-col gap-2">
+      <Label className="text-sm font-medium text-ink">{texto("cita.regimen")}</Label>
+      <div className="flex flex-wrap gap-4">
+        {(["CONTRIBUTIVO", "SUBSIDIADO"] as const).map((opcion) => (
+          <Radio key={opcion} value={opcion}>
+            <Radio.Content className="text-sm text-ink">
+              <Radio.Control>
+                <Radio.Indicator />
+              </Radio.Control>
+              <Label>{texto(`regimen.${opcion}`)}</Label>
+            </Radio.Content>
+          </Radio>
+        ))}
+      </div>
+    </RadioGroup>
+  );
+}
+
+interface PropsCopago {
+  readonly activo: boolean;
+  readonly invalido: boolean;
+  readonly texto: Texto;
+  readonly onActivar: (activo: boolean) => void;
+}
+
+function Copago({ activo, invalido, texto, onActivar }: PropsCopago) {
+  return (
+    <>
+      <Checkbox isSelected={activo} onChange={onActivar}>
         <Checkbox.Content className="text-sm text-ink">
           <Checkbox.Control>
             <Checkbox.Indicator />
@@ -83,16 +115,13 @@ export function FormularioCita({ texto, errores, enviando, onProgramar }: Props)
           <Label>{texto("callcenter.campo.activar-copago")}</Label>
         </Checkbox.Content>
       </Checkbox>
-      {conCopago && (
-        <TextField name="copago" type="number" inputMode="numeric" isRequired isInvalid={errores.includes("COPAGO")} className="flex max-w-xs flex-col gap-1.5">
+      {activo && (
+        <TextField name="copago" type="number" inputMode="numeric" isRequired isInvalid={invalido} className="flex max-w-xs flex-col gap-1.5">
           <Label className="text-sm font-medium text-ink">{texto("callcenter.campo.copago")}</Label>
           <Input min={1} className="min-h-10 text-base tabular-nums" />
           <FieldError className="text-sm font-medium text-danger-fg">{texto("callcenter.error.COPAGO")}</FieldError>
         </TextField>
       )}
-      <Button type="submit" isPending={enviando} className="self-start">
-        {texto("callcenter.programar")}
-      </Button>
-    </Form>
+    </>
   );
 }
